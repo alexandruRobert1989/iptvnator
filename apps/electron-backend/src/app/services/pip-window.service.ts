@@ -139,15 +139,36 @@ export function openPictureInPicture(
     return true;
 }
 
-/** Gives the window the film's shape (width kept, height follows). */
+/**
+ * Gives the window the picture's shape (film, episode or channel): the
+ * height is kept and the width follows, so a wide film gets wider rather
+ * than flatter. The corner the window sits in stays where it is.
+ */
 export function setPictureInPictureAspect(ratio: number): void {
     const win = getPictureInPictureWindow();
     if (!win || !Number.isFinite(ratio) || ratio < 0.5 || ratio > 4) {
         return;
     }
+    const bounds = win.getBounds();
+    const { workArea } = screen.getDisplayMatching(bounds);
+    let height = bounds.height;
+    let width = Math.round(height * ratio);
+    // Never wider than most of the screen.
+    const maxWidth = Math.round(workArea.width * 0.6);
+    if (width > maxWidth) {
+        width = maxWidth;
+        height = Math.round(width / ratio);
+    }
+    // Keep the right and bottom edges where they were.
+    const right = bounds.x + bounds.width;
+    const bottom = bounds.y + bounds.height;
     win.setAspectRatio(ratio);
-    const [width] = win.getSize();
-    win.setSize(width, Math.round(width / ratio));
+    win.setBounds({
+        x: Math.max(workArea.x, right - width),
+        y: Math.max(workArea.y, bottom - height),
+        width,
+        height,
+    });
 }
 
 type PositionReader = (
