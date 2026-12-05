@@ -259,6 +259,18 @@ export class EmbeddedMpvPlayerComponent implements OnDestroy {
     });
     readonly audioTracks = computed(() => this.session()?.audioTracks ?? []);
     readonly hasAudioTracks = computed(() => this.audioTracks().length > 1);
+    // Sound outputs, coreaudio only (mpv also lists the same devices through
+    // avfoundation): one entry per output, "auto" first.
+    readonly audioDevices = computed(() =>
+        (this.session()?.audioDevices ?? []).filter(
+            (device) =>
+                device.name === 'auto' || device.name.startsWith('coreaudio/')
+        )
+    );
+    readonly audioDevice = computed(
+        () => this.session()?.audioDevice ?? 'auto'
+    );
+    readonly hasAudioDevices = computed(() => this.audioDevices().length > 1);
     readonly subtitleTracks = computed(
         () => this.session()?.subtitleTracks ?? []
     );
@@ -402,6 +414,8 @@ export class EmbeddedMpvPlayerComponent implements OnDestroy {
             selectedSubtitleTrackId: this.selectedSubtitleTrackId,
             playbackSpeed: this.playbackSpeed,
             aspectOverride: this.aspectOverride,
+            audioDevices: this.audioDevices,
+            audioDevice: this.audioDevice,
             translateLabel: (key) => {
                 this.translationsTick();
                 return this.translate.instant(key);
@@ -415,6 +429,7 @@ export class EmbeddedMpvPlayerComponent implements OnDestroy {
                 void this.selectSubtitleTrack(trackId),
             selectSpeed: (speed) => void this.selectSpeed(speed),
             selectAspect: (aspect) => void this.selectAspect(aspect),
+            selectAudioDevice: (device) => void this.selectAudioDevice(device),
             closePanels: () => this.legacyInteractions.closePopovers(),
             playerRoot: () => this.playerRoot()?.nativeElement ?? null,
             revealControls: () => this.legacyInteractions.revealControls(),
@@ -756,6 +771,9 @@ export class EmbeddedMpvPlayerComponent implements OnDestroy {
     toggleAudioMenu(): void {
         this.dockPanels.toggle('audio');
     }
+    toggleOutputMenu(): void {
+        this.dockPanels.toggle('output');
+    }
     toggleSubtitleMenu(): void {
         this.dockPanels.toggle('subtitle');
     }
@@ -764,6 +782,13 @@ export class EmbeddedMpvPlayerComponent implements OnDestroy {
     }
     toggleAspectMenu(): void {
         this.dockPanels.toggle('aspect');
+    }
+
+    async selectAudioDevice(device: string): Promise<void> {
+        this.legacyInteractions.revealControls(false);
+        await this.controller.setAudioDevice(device);
+        this.menus.close('output');
+        this.legacyInteractions.scheduleControlsHide();
     }
 
     async selectAudioTrack(trackId: number): Promise<void> {

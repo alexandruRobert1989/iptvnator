@@ -354,6 +354,8 @@ export class EmbeddedMpvSessionController {
         this.commands.applyVolume(value);
     readonly setAudioTrack = (trackId: number): Promise<void> =>
         this.commands.setAudioTrack(trackId);
+    readonly setAudioDevice = (device: string): Promise<void> =>
+        this.commands.setAudioDevice(device);
     readonly setSubtitleTrack = (trackId: number): Promise<void> =>
         this.commands.setSubtitleTrack(trackId);
     readonly addExternalSubtitle = (): Promise<boolean> =>

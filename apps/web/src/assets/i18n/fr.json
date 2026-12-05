@@ -811,6 +811,8 @@
             "VOLUME": "Volume",
             "VOLUME_LABEL": "Volume {{percent}} %",
             "AUDIO_TRACKS": "Pistes audio",
+            "SOUND_OUTPUT": "Sortie audio",
+            "SOUND_OUTPUT_AUTO": "Sortie du système",
             "SUBTITLES": "Sous-titres",
             "SUBTITLES_OFF": "Désactivés",
             "SUBTITLES_ON": "Activés",

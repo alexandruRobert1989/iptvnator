@@ -1432,6 +1432,10 @@ export interface ElectronBridgeApi {
         sessionId: string,
         trackId: number
     ) => Promise<EmbeddedMpvSession | null>;
+    setEmbeddedMpvAudioDevice?: (
+        sessionId: string,
+        device: string
+    ) => Promise<EmbeddedMpvSession | null>;
     setEmbeddedMpvSubtitleTrack?: (
         sessionId: string,
         trackId: number

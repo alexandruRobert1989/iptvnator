@@ -664,6 +664,11 @@ const electronApi: ElectronBridgeApi = {
         trackId: number
     ): Promise<EmbeddedMpvSession | null> =>
         ipcRenderer.invoke('EMBEDDED_MPV_SET_AUDIO_TRACK', sessionId, trackId),
+    setEmbeddedMpvAudioDevice: (
+        sessionId: string,
+        device: string
+    ): Promise<EmbeddedMpvSession | null> =>
+        ipcRenderer.invoke('EMBEDDED_MPV_SET_AUDIO_DEVICE', sessionId, device),
     setEmbeddedMpvSubtitleTrack: (
         sessionId: string,
         trackId: number

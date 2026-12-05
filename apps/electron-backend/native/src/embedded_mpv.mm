@@ -97,6 +97,12 @@ struct Chapter {
     std::string title;
 };
 
+// One entry of mpv's `audio-device-list`: the id to set and its label.
+struct AudioDevice {
+    std::string name;
+    std::string description;
+};
+
 struct SessionSnapshot {
     SessionStatus status = SessionStatus::Idle;
     double positionSeconds = 0.0;
@@ -110,6 +116,10 @@ struct SessionSnapshot {
     // Keys of session options libmpv refused at creation (names only, never
     // values: a value may carry credentials). Reported once by the service.
     std::vector<std::string> rejectedOptionKeys;
+    // Sound outputs mpv can play to (`audio-device-list`) and the chosen one
+    // (`audio-device`, "auto" = the system's output).
+    std::vector<AudioDevice> audioDevices;
+    std::string audioDevice = "auto";
     std::vector<AudioTrack> audioTracks;
     int64_t selectedAudioTrackId = -1;
     std::vector<AudioTrack> subtitleTracks;
@@ -1155,6 +1165,39 @@ void updateChaptersFromNode(SessionSnapshot& snapshot, const mpv_node& node)
     }
 }
 
+// mpv `audio-device-list`: an array of { name, description } maps.
+void updateAudioDevicesFromNode(SessionSnapshot& snapshot, const mpv_node& node)
+{
+    snapshot.audioDevices.clear();
+    if (node.format != MPV_FORMAT_NODE_ARRAY ||
+        !node.u.list ||
+        !node.u.list->values) {
+        return;
+    }
+
+    for (int index = 0; index < node.u.list->num && index < 64; index += 1) {
+        const mpv_node& deviceNode = node.u.list->values[index];
+        if (deviceNode.format != MPV_FORMAT_NODE_MAP) {
+            continue;
+        }
+        const mpv_node* nameNode = getNodeMapValue(deviceNode, "name");
+        if (!nameNode) {
+            continue;
+        }
+        AudioDevice device;
+        device.name = truncateUtf8(readNodeString(*nameNode), 512);
+        if (device.name.empty()) {
+            continue;
+        }
+        if (const mpv_node* descriptionNode =
+                getNodeMapValue(deviceNode, "description")) {
+            device.description =
+                truncateUtf8(readNodeString(*descriptionNode), 256);
+        }
+        snapshot.audioDevices.push_back(device);
+    }
+}
+
 void updateSubtitleTracksFromNode(SessionSnapshot& snapshot, const mpv_node& node)
 {
     updateTracksFromNode(
@@ -1430,6 +1473,26 @@ void runEventLoop(const std::shared_ptr<Session>& session)
                         session->snapshot,
                         *static_cast<mpv_node*>(property->data)
                     );
+                    break;
+                }
+
+                if (propertyName == "audio-device-list" &&
+                    property->format == MPV_FORMAT_NODE &&
+                    property->data) {
+                    updateAudioDevicesFromNode(
+                        session->snapshot,
+                        *static_cast<mpv_node*>(property->data)
+                    );
+                    break;
+                }
+
+                if (propertyName == "audio-device" &&
+                    property->format == MPV_FORMAT_STRING &&
+                    property->data) {
+                    const auto* deviceValue =
+                        *static_cast<char**>(property->data);
+                    session->snapshot.audioDevice =
+                        deviceValue ? deviceValue : "auto";
                     break;
                 }
 
@@ -2074,6 +2137,15 @@ Napi::Value CreateSession(const Napi::CallbackInfo& info)
     );
     // File chapters draw the timeline segments and mark closing credits.
     mpv_observe_property(session->handle, 23, "chapter-list", MPV_FORMAT_NODE);
+    // Sound outputs for the player's "Sound output" menu; the list follows
+    // devices appearing / leaving (an AirPlay screen while mirroring).
+    mpv_observe_property(
+        session->handle,
+        24,
+        "audio-device-list",
+        MPV_FORMAT_NODE
+    );
+    mpv_observe_property(session->handle, 25, "audio-device", MPV_FORMAT_STRING);
 
     session->running.store(true);
     session->eventThread = std::thread(runEventLoop, session);
@@ -2471,6 +2543,44 @@ Napi::Value SetAudioTrack(const Napi::CallbackInfo& info)
     {
         std::lock_guard<std::mutex> lock(session->mutex);
         updateSelectedAudioTrack(session->snapshot, trackId);
+    }
+
+    return env.Undefined();
+}
+
+// Sends the sound to one output of `audio-device-list` ("auto" = system).
+Napi::Value SetAudioDevice(const Napi::CallbackInfo& info)
+{
+    Napi::Env env = info.Env();
+    if (info.Length() < 2 || !info[0].IsString() || !info[1].IsString()) {
+        throw Napi::TypeError::New(env, "Expected session id and audio device.");
+    }
+
+    const std::string sessionId = info[0].As<Napi::String>().Utf8Value();
+    const auto session = getSessionOrThrow(env, sessionId);
+    const std::string device = info[1].As<Napi::String>().Utf8Value();
+    if (device.empty() || device.size() > 512) {
+        throw Napi::TypeError::New(env, "Invalid audio device.");
+    }
+    const char* value = device.c_str();
+    const int result = mpv_set_property_async(
+        session->handle,
+        nextAsyncRequestId(),
+        "audio-device",
+        MPV_FORMAT_STRING,
+        &value
+    );
+    if (result < 0) {
+        throw Napi::Error::New(
+            env,
+            std::string("Failed to update audio device: ") +
+                mpv_error_string(result)
+        );
+    }
+
+    {
+        std::lock_guard<std::mutex> lock(session->mutex);
+        session->snapshot.audioDevice = device;
     }
 
     return env.Undefined();
@@ -2914,6 +3024,20 @@ Napi::Value GetSessionSnapshot(const Napi::CallbackInfo& info)
     }
     result.Set("chapters", chapters);
 
+    auto audioDevices = Napi::Array::New(env, snapshot.audioDevices.size());
+    for (size_t index = 0; index < snapshot.audioDevices.size(); index += 1) {
+        const AudioDevice& device = snapshot.audioDevices[index];
+        auto deviceObject = Napi::Object::New(env);
+        deviceObject.Set("name", Napi::String::New(env, device.name));
+        deviceObject.Set(
+            "description",
+            Napi::String::New(env, device.description)
+        );
+        audioDevices.Set(index, deviceObject);
+    }
+    result.Set("audioDevices", audioDevices);
+    result.Set("audioDevice", Napi::String::New(env, snapshot.audioDevice));
+
     result.Set(
         "playbackSpeed",
         Napi::Number::New(env, snapshot.playbackSpeed)
@@ -3009,6 +3133,7 @@ Napi::Object Init(Napi::Env env, Napi::Object exports)
     exports.Set("seekBy", Napi::Function::New(env, SeekBy));
     exports.Set("setVolume", Napi::Function::New(env, SetVolume));
     exports.Set("setAudioTrack", Napi::Function::New(env, SetAudioTrack));
+    exports.Set("setAudioDevice", Napi::Function::New(env, SetAudioDevice));
     exports.Set(
         "setSubtitleTrack",
         Napi::Function::New(env, SetSubtitleTrack)

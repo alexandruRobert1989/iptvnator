@@ -12,6 +12,7 @@ import { createRequire } from 'module';
 import path from 'path';
 import App from '../app';
 import {
+    EmbeddedMpvAudioDevice,
     EmbeddedMpvAudioTrack,
     EmbeddedMpvBounds,
     EmbeddedMpvChapter,
@@ -71,6 +72,8 @@ export interface NativeEmbeddedMpvSessionSnapshot {
     streamUrl: string;
     audioTracks?: EmbeddedMpvAudioTrack[];
     selectedAudioTrackId?: number | null;
+    audioDevices?: EmbeddedMpvAudioDevice[];
+    audioDevice?: string;
     subtitleTracks?: EmbeddedMpvSubtitleTrack[];
     selectedSubtitleTrackId?: number | null;
     chapters?: EmbeddedMpvChapter[];
@@ -116,6 +119,8 @@ export interface NativeEmbeddedMpvAddon {
     seekBy?(sessionId: string, deltaSeconds: number): void;
     setVolume(sessionId: string, volume: number): void;
     setAudioTrack(sessionId: string, trackId: number): void;
+    /** Optional: only addons built with the sound-output menu have it. */
+    setAudioDevice?(sessionId: string, device: string): void;
     setSubtitleTrack?(sessionId: string, trackId: number): void;
     addSubtitle?(sessionId: string, filePath: string): void;
     setSubtitleDelay?(sessionId: string, seconds: number): void;
@@ -795,6 +800,19 @@ export class EmbeddedMpvNativeService {
         return this.refreshSession(sessionId);
     }
 
+    setAudioDevice(
+        sessionId: string,
+        device: string
+    ): EmbeddedMpvSession | null {
+        this.assertEmbeddedMpvEnabled();
+        const addon = this.getAddon();
+        if (typeof addon.setAudioDevice !== 'function') {
+            return this.refreshSession(sessionId);
+        }
+        addon.setAudioDevice(sessionId, device);
+        return this.refreshSession(sessionId);
+    }
+
     setSubtitleTrack(
         sessionId: string,
         trackId: number
@@ -1288,6 +1306,16 @@ export class EmbeddedMpvNativeService {
                 typeof snapshot.selectedAudioTrackId === 'number'
                     ? snapshot.selectedAudioTrackId
                     : null,
+            ...(Array.isArray(snapshot.audioDevices)
+                ? {
+                      audioDevices: snapshot.audioDevices,
+                      audioDevice:
+                          typeof snapshot.audioDevice === 'string' &&
+                          snapshot.audioDevice
+                              ? snapshot.audioDevice
+                              : 'auto',
+                  }
+                : {}),
             subtitleTracks: Array.isArray(snapshot.subtitleTracks)
                 ? snapshot.subtitleTracks
                 : [],

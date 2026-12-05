@@ -19,6 +19,10 @@ export class ControlsMenuSelection {
         this.apply((c) => c.setAudioTrack(trackId));
     }
 
+    audioDevice(deviceId: string): void {
+        this.apply((c) => c.setAudioDevice?.(deviceId));
+    }
+
     subtitleTrack(trackId: number): void {
         this.apply((c) => c.setSubtitleTrack(trackId));
     }

@@ -178,6 +178,24 @@ export class EmbeddedMpvControlsAdapter implements PlayerController {
                 }),
                 selected: track.selected,
             })),
+            // mpv lists each output twice (coreaudio + avfoundation): one
+            // entry per output, "auto" first.
+            audioDevices: (session?.audioDevices ?? [])
+                .filter(
+                    (device) =>
+                        device.name === 'auto' ||
+                        device.name.startsWith('coreaudio/')
+                )
+                .map((device) => ({
+                id: device.name,
+                label:
+                    device.name === 'auto'
+                        ? this.translate.instant(
+                              'EMBEDDED_MPV.PLAYER.SOUND_OUTPUT_AUTO'
+                          )
+                        : device.description || device.name,
+                selected: device.name === (session?.audioDevice ?? 'auto'),
+            })),
             subtitleTracks: (session?.subtitleTracks ?? []).map(
                 (track, index) => ({
                     id: track.id,
@@ -229,6 +247,7 @@ export class EmbeddedMpvControlsAdapter implements PlayerController {
         seekBy: (deltaSeconds) => void this.controller.seekBy(deltaSeconds),
         setVolume: (value) => void this.controller.applyVolume(value),
         setAudioTrack: (id) => void this.controller.setAudioTrack(id),
+        setAudioDevice: (id) => void this.controller.setAudioDevice(id),
         setSubtitleTrack: (id) =>
             void (
                 this.configuredContext()?.selectSubtitleTrack ??

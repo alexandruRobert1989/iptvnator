@@ -39,6 +39,13 @@ export interface PlayerTrack {
     selected: boolean;
 }
 
+/** One sound output the engine can play to ("auto" = the system output). */
+export interface PlayerAudioDevice {
+    id: string;
+    label: string;
+    selected: boolean;
+}
+
 /**
  * `setQualityLevel(AUTO_QUALITY_LEVEL_ID)` re-enables the engine's adaptive
  * (ABR) selection, mirroring how `setSubtitleTrack(-1)` means "off".
@@ -108,6 +115,11 @@ export interface PlayerControlsState {
     canSeek: boolean;
     volume: number; // 0..1
     audioTracks: PlayerTrack[];
+    /**
+     * Sound outputs to choose from; absent or empty when the engine cannot
+     * switch output (the "Sound output" menu is then hidden).
+     */
+    audioDevices?: PlayerAudioDevice[];
     subtitleTracks: PlayerTrack[];
     /** True when a subtitle track is active (selected id !== null/off). */
     subtitlesEnabled: boolean;
@@ -140,6 +152,8 @@ export interface PlayerControlsCommands {
     seekBy(deltaSeconds: number): void;
     setVolume(value: number): void; // 0..1
     setAudioTrack(id: number): void;
+    /** Sends the sound to one of `state.audioDevices` (optional per engine). */
+    setAudioDevice?(id: string): void;
     setSubtitleTrack(id: number): void; // -1 = off
     /** Opens the engine's subtitle file picker; loads + selects the file. */
     addExternalSubtitleFile(): void;

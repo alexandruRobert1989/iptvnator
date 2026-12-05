@@ -58,6 +58,47 @@
         </section>
     }
 
+    @if ((state().audioDevices?.length ?? 0) > 1) {
+        <section
+            class="player-settings__group"
+            data-group="sound-output"
+            data-test-id="player-settings-sound-output"
+        >
+            <h3
+                class="player-settings__heading"
+                [id]="headingId('sound-output')"
+            >
+                <span
+                    class="player-settings__dot player-settings__dot--cyan"
+                    aria-hidden="true"
+                ></span>
+                {{ 'EMBEDDED_MPV.PLAYER.SOUND_OUTPUT' | translate }}
+            </h3>
+            <div
+                class="player-settings__options"
+                appSettingsRadioGroup
+                [attr.aria-labelledby]="headingId('sound-output')"
+            >
+                @for (device of state().audioDevices ?? []; track device.id) {
+                    <button
+                        type="button"
+                        class="player-settings__option"
+                        [appSettingsRadio]="device.selected"
+                        [class.player-settings__option--selected]="
+                            device.selected
+                        "
+                        (click)="selection().audioDevice(device.id)"
+                    >
+                        <span>{{ device.label }}</span>
+                        @if (device.selected) {
+                            <mat-icon>check</mat-icon>
+                        }
+                    </button>
+                }
+            </div>
+        </section>
+    }
+
     @if (groups().subtitles) {
         <section
             class="player-settings__group"

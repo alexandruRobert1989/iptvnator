@@ -232,6 +232,13 @@ export class EmbeddedMpvFrameCopyAdapter implements NativeEmbeddedMpvAddon {
         this.send(sessionId, `aid\tvalue=${trackId}`);
     }
 
+    setAudioDevice(sessionId: string, device: string): void {
+        this.send(
+            sessionId,
+            `audio-device\tvalue=${encodeProtocolValue(device)}`
+        );
+    }
+
     setSubtitleTrack(sessionId: string, trackId: number): void {
         this.send(sessionId, `sid\tvalue=${trackId}`);
     }

@@ -98,6 +98,16 @@ export class EmbeddedMpvCommandRunner {
         );
     }
 
+    async setAudioDevice(device: string): Promise<void> {
+        const id = this.ctx.sessionId();
+        const electron = this.bridge();
+        if (!id || !electron?.setEmbeddedMpvAudioDevice) {
+            return;
+        }
+        const setAudioDevice = electron.setEmbeddedMpvAudioDevice;
+        await this.run(id, () => setAudioDevice(id, device));
+    }
+
     async setSubtitleTrack(trackId: number): Promise<void> {
         const id = this.ctx.sessionId();
         const electron = this.bridge();

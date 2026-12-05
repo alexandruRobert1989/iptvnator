@@ -383,6 +383,26 @@
                         </button>
                     }
 
+                    @if (hasAudioDevices()) {
+                        <button
+                            mat-icon-button
+                            type="button"
+                            class="embedded-mpv-player__control-button"
+                            data-embedded-mpv-menu-button="output"
+                            (click)="toggleOutputMenu()"
+                            [attr.aria-expanded]="menus.outputOpen()"
+                            [attr.aria-label]="
+                                'EMBEDDED_MPV.PLAYER.SOUND_OUTPUT' | translate
+                            "
+                            [matTooltip]="
+                                'EMBEDDED_MPV.PLAYER.SOUND_OUTPUT' | translate
+                            "
+                            matTooltipPosition="above"
+                        >
+                            <mat-icon>speaker</mat-icon>
+                        </button>
+                    }
+
                     @if (capabilities().subtitles && hasSubtitleTracks()) {
                         <button
                             mat-icon-button

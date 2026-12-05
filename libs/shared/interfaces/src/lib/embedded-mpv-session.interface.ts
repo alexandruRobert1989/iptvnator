@@ -142,6 +142,14 @@ export interface EmbeddedMpvRecordingStartOptions {
     metadata?: RecordingStartMetadata;
 }
 
+/** One sound output of mpv's `audio-device-list`. */
+export interface EmbeddedMpvAudioDevice {
+    /** The id mpv takes in `audio-device`, e.g. "coreaudio/BuiltInSpeakerDevice". */
+    name: string;
+    /** Human label, e.g. "MacBook Pro Speakers". */
+    description: string;
+}
+
 export interface EmbeddedMpvSession {
     id: string;
     title: string;
@@ -152,6 +160,13 @@ export interface EmbeddedMpvSession {
     volume: number;
     audioTracks: EmbeddedMpvAudioTrack[];
     selectedAudioTrackId: number | null;
+    /**
+     * Sound outputs mpv can play to (`audio-device-list`) and the chosen one
+     * (`audio-device`, "auto" = the system output). Absent from addons that
+     * do not report them (frame-copy helper, Linux `--wid`).
+     */
+    audioDevices?: EmbeddedMpvAudioDevice[];
+    audioDevice?: string;
     subtitleTracks: EmbeddedMpvSubtitleTrack[];
     selectedSubtitleTrackId: number | null;
     playbackSpeed: number;

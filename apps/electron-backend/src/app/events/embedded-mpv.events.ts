@@ -10,6 +10,7 @@ import {
     EMBEDDED_MPV_SEEK_BY,
     EMBEDDED_MPV_SELECT_SUBTITLE_FILE,
     EMBEDDED_MPV_SET_ASPECT,
+    EMBEDDED_MPV_SET_AUDIO_DEVICE,
     EMBEDDED_MPV_SET_AUDIO_TRACK,
     EMBEDDED_MPV_SET_BOUNDS,
     EMBEDDED_MPV_SET_PAUSED,
@@ -161,6 +162,12 @@ handleEmbeddedMpv(
     EMBEDDED_MPV_SET_AUDIO_TRACK,
     (sessionId: string, trackId: number) =>
         getService().setAudioTrack(sessionId, trackId)
+);
+
+handleEmbeddedMpv(
+    EMBEDDED_MPV_SET_AUDIO_DEVICE,
+    (sessionId: string, device: string) =>
+        getService().setAudioDevice(sessionId, device)
 );
 
 handleEmbeddedMpv(

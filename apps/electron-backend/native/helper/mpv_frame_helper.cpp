@@ -125,6 +125,10 @@ struct SnapshotState {
     std::vector<TrackInfo> subtitleTracks;
     int64_t selectedSubtitleTrackId = -1;
     std::vector<ChapterInfo> chapters;
+    /* Sound outputs (`audio-device-list`: name, description) and the chosen
+     * one (`audio-device`, "auto" = the system output). */
+    std::vector<std::pair<std::string, std::string>> audioDevices;
+    std::string audioDevice = "auto";
     double playbackSpeed = 1;
     std::string aspectOverride = "no";
     bool recordingActive = false;
@@ -201,6 +205,22 @@ std::string chaptersJson(const std::vector<ChapterInfo>& chapters) {
         JsonWriter writer;
         writer.num("timeSeconds", chapter.timeSeconds);
         if (!chapter.title.empty()) writer.str("title", chapter.title);
+        if (!first) out += ',';
+        first = false;
+        out += writer.finish();
+    }
+    out += ']';
+    return out;
+}
+
+std::string audioDevicesJson(
+    const std::vector<std::pair<std::string, std::string>>& devices) {
+    std::string out = "[";
+    bool first = true;
+    for (const auto& device : devices) {
+        JsonWriter writer;
+        writer.str("name", device.first);
+        writer.str("description", device.second);
         if (!first) out += ',';
         first = false;
         out += writer.finish();
@@ -287,6 +307,8 @@ std::string composeSnapshotLocked() {
     /* Always emitted: the adapter merges snapshot events field by field, so
      * an omitted key would keep the previous file's chapters. */
     writer.raw("chapters", chaptersJson(s.chapters));
+    writer.raw("audioDevices", audioDevicesJson(s.audioDevices));
+    writer.str("audioDevice", s.audioDevice);
     writer.num("playbackSpeed", s.playbackSpeed);
     writer.str("aspectOverride", s.aspectOverride);
     writer.raw("stats", composeStatsJsonLocked());
@@ -465,6 +487,35 @@ void updateChaptersFromNode(const mpv_node& chapterListNode) {
     g_state.snapshot.chapters = std::move(chapters);
 }
 
+/* mpv `audio-device-list`: an array of { name, description } maps. */
+void updateAudioDevicesFromNode(const mpv_node& listNode) {
+    std::vector<std::pair<std::string, std::string>> devices;
+    if (listNode.format == MPV_FORMAT_NODE_ARRAY && listNode.u.list) {
+        for (int i = 0; i < listNode.u.list->num && devices.size() < 64; i++) {
+            const mpv_node& entry = listNode.u.list->values[i];
+            if (entry.format != MPV_FORMAT_NODE_MAP || !entry.u.list) continue;
+            std::string name;
+            std::string description;
+            const mpv_node_list& map = *entry.u.list;
+            for (int k = 0; k < map.num; k++) {
+                const char* key = map.keys[k];
+                const mpv_node& value = map.values[k];
+                if (!key || value.format != MPV_FORMAT_STRING ||
+                    !value.u.string) {
+                    continue;
+                }
+                if (std::strcmp(key, "name") == 0) {
+                    name = truncateUtf8(value.u.string, 512);
+                } else if (std::strcmp(key, "description") == 0) {
+                    description = truncateUtf8(value.u.string, 256);
+                }
+            }
+            if (!name.empty()) devices.emplace_back(name, description);
+        }
+    }
+    g_state.snapshot.audioDevices = std::move(devices);
+}
+
 bool parseTrackSelection(const char* value, int64_t& out) {
     if (!value) return false;
     char* end = nullptr;
@@ -521,6 +572,13 @@ void handlePropertyChange(const mpv_event_property& property) {
     } else if (name == "chapter-list" &&
                property.format == MPV_FORMAT_NODE && property.data) {
         updateChaptersFromNode(*static_cast<mpv_node*>(property.data));
+    } else if (name == "audio-device-list" &&
+               property.format == MPV_FORMAT_NODE && property.data) {
+        updateAudioDevicesFromNode(*static_cast<mpv_node*>(property.data));
+    } else if (name == "audio-device" &&
+               property.format == MPV_FORMAT_STRING && property.data) {
+        const char* value = *static_cast<char**>(property.data);
+        s.audioDevice = value && *value ? value : "auto";
     } else if (name == "aid" && property.format == MPV_FORMAT_STRING &&
                property.data) {
         int64_t selected = -1;
@@ -819,6 +877,12 @@ void handleCommand(const Command& command) {
         const std::string value = command.get("value");
         setPropertyString(command.name.c_str(),
                           value == "-1" ? "no" : value);
+    } else if (command.name == "audio-device") {
+        /* Sends the sound to one output of `audio-device-list`. */
+        const std::string value = command.get("value");
+        if (!value.empty() && value.size() <= 512) {
+            setPropertyString("audio-device", value);
+        }
     } else if (command.name == "sub-add") {
         /* External subtitle file (.srt/.ass/.vtt/…): mpv parses and renders
          * it natively; "select" makes it the active subtitle track. */
@@ -1203,6 +1267,10 @@ int main(int argc, char** argv) {
                          MPV_FORMAT_INT64);
     /* File chapters draw the timeline segments and mark closing credits. */
     mpv_observe_property(g_state.mpv, 25, "chapter-list", MPV_FORMAT_NODE);
+    /* Sound outputs for the player's "Sound output" menu. */
+    mpv_observe_property(g_state.mpv, 26, "audio-device-list",
+                         MPV_FORMAT_NODE);
+    mpv_observe_property(g_state.mpv, 27, "audio-device", MPV_FORMAT_STRING);
 
     g_state.pipeline.onGenerationChanged = [](const std::string& name,
                                               int width, int height,
