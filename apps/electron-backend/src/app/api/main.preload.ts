@@ -472,6 +472,48 @@ const electronApi: ElectronBridgeApi = {
     toggleFullScreenWindow: () => ipcRenderer.invoke(WINDOW_TOGGLE_FULLSCREEN),
     setWindowFloating: (enable: boolean): Promise<boolean> =>
         ipcRenderer.invoke('WINDOW:SET_FLOATING', enable === true),
+    openPictureInPicture: (
+        sessionId: string,
+        title: string,
+        origin?: unknown
+    ): Promise<boolean> =>
+        ipcRenderer.invoke('PICTURE_IN_PICTURE:OPEN', sessionId, title, origin),
+    closePictureInPicture: (backToApp: boolean): Promise<void> =>
+        ipcRenderer.invoke('PICTURE_IN_PICTURE:CLOSE', backToApp === true),
+    setPictureInPictureAspect: (ratio: number): Promise<void> =>
+        ipcRenderer.invoke('PICTURE_IN_PICTURE:ASPECT', Number(ratio)),
+    onPictureInPictureReturn: (
+        callback: (event: {
+            sessionId: string;
+            positionSeconds: number;
+            durationSeconds: number | null;
+            origin?: unknown;
+        }) => void
+    ) => {
+        const handler = (
+            _event: Electron.IpcRendererEvent,
+            data: {
+                sessionId: string;
+                positionSeconds: number;
+                durationSeconds: number | null;
+                origin?: unknown;
+            }
+        ) => callback(data);
+        ipcRenderer.on('PICTURE_IN_PICTURE:RETURN', handler);
+        return () => ipcRenderer.off('PICTURE_IN_PICTURE:RETURN', handler);
+    },
+    onPictureInPictureOpened: (callback: (sessionId: string) => void) => {
+        const handler = (_event: Electron.IpcRendererEvent, id: string) =>
+            callback(id);
+        ipcRenderer.on('PICTURE_IN_PICTURE:OPENED', handler);
+        return () => ipcRenderer.off('PICTURE_IN_PICTURE:OPENED', handler);
+    },
+    onPictureInPictureClosed: (callback: (sessionId: string) => void) => {
+        const handler = (_event: Electron.IpcRendererEvent, id: string) =>
+            callback(id);
+        ipcRenderer.on('PICTURE_IN_PICTURE:CLOSED', handler);
+        return () => ipcRenderer.off('PICTURE_IN_PICTURE:CLOSED', handler);
+    },
     closeWindow: () => ipcRenderer.invoke(WINDOW_CLOSE),
     // Zoom shortcuts: same frame-bound webFrame route as the restore below;
     // synchronous, no IPC — persistence reads the level back in main.

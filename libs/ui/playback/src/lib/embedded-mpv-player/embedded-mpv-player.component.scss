@@ -506,3 +506,30 @@
         width: 96px;
     }
 }
+
+// The film plays in the picture-in-picture window: no second copy here.
+.embedded-mpv-player__frame-canvas--hidden {
+    visibility: hidden;
+}
+
+.embedded-mpv-player__pip-note {
+    position: absolute;
+    inset: 0;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    color: rgba(231, 236, 243, 0.75);
+    pointer-events: none;
+
+    mat-icon {
+        width: 40px;
+        height: 40px;
+        font-size: 40px;
+    }
+
+    p {
+        margin: 0;
+    }
+}

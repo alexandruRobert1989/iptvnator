@@ -808,6 +808,28 @@ export interface ElectronBridgeApi {
     toggleFullScreenWindow: () => Promise<ElectronBridgeWindowState>;
     /** Small always-on-top player window (true) / normal window (false). */
     setWindowFloating?: (enable: boolean) => Promise<boolean>;
+    /** Picture-in-picture window of the frame-copy player. */
+    openPictureInPicture?: (
+        sessionId: string,
+        title: string,
+        origin?: unknown
+    ) => Promise<boolean>;
+    closePictureInPicture?: (backToApp: boolean) => Promise<void>;
+    setPictureInPictureAspect?: (ratio: number) => Promise<void>;
+    onPictureInPictureReturn?: (
+        callback: (event: {
+            sessionId: string;
+            positionSeconds: number;
+            durationSeconds: number | null;
+            origin?: unknown;
+        }) => void
+    ) => () => void;
+    onPictureInPictureOpened?: (
+        callback: (sessionId: string) => void
+    ) => () => void;
+    onPictureInPictureClosed?: (
+        callback: (sessionId: string) => void
+    ) => () => void;
     closeWindow: () => Promise<void>;
     /** Opens the fixed native application menu for frameless desktop windows. */
     showApplicationMenu?: () => Promise<void>;

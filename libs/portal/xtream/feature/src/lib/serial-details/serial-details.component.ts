@@ -7,6 +7,7 @@ import {
     OnDestroy,
     signal,
     ChangeDetectionStrategy,
+    untracked,
     viewChild,
 } from '@angular/core';
 import { MatSnackBar } from '@angular/material/snack-bar';
@@ -42,6 +43,7 @@ import {
 import {
     buildUpNextRailItems,
     type PlaybackFallbackRequest,
+    PipReturnService,
     PortalInlinePlayerComponent,
     type UpNextRailItem,
 } from '@iptvnator/ui/playback';
@@ -201,7 +203,32 @@ export class SerialDetailsComponent implements OnDestroy {
     /** Clickable year/genre/country chips (Discover pages) */
     readonly discover = this.navigation.discover;
 
+    private readonly pipReturn = inject(PipReturnService);
+
     constructor() {
+        // Note this series page's own address (picture-in-picture's "Back to
+        // the app" reopens it, even when an episode was started elsewhere).
+        effect(() => {
+            const item = this.selectedItem() as {
+                series_id?: number | string;
+                info?: { category_id?: string | number } | null;
+            } | null;
+            const playlistId = this.currentPlaylistId();
+            const seriesId = Number(item?.series_id ?? 0);
+            const categoryId =
+                this.route.snapshot.params['categoryId'] ??
+                item?.info?.category_id;
+            if (!playlistId || !seriesId) return;
+            if (categoryId == null || categoryId === '') return;
+            untracked(() =>
+                this.pipReturn.noteSeriesPage(
+                    playlistId,
+                    seriesId,
+                    `/workspace/xtreams/${playlistId}/series/${categoryId}/${seriesId}`
+                )
+            );
+        });
+
         this.playback.bind({ selectedItem: this.selectedItem });
         this.similar.bind({ selectedItem: this.selectedItem });
         this.seasons.bind({

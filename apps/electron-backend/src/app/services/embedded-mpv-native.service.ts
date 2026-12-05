@@ -11,6 +11,7 @@ import {
 import { createRequire } from 'module';
 import path from 'path';
 import App from '../app';
+import { getPictureInPictureWindow } from './pip-window.service';
 import {
     EmbeddedMpvAudioDevice,
     EmbeddedMpvAudioTrack,
@@ -312,6 +313,10 @@ export class EmbeddedMpvNativeService {
                         return;
                     }
                     App.mainWindow.webContents.send(
+                        EMBEDDED_MPV_FRAME_SOURCE_CHANGED,
+                        { sessionId, source }
+                    );
+                    getPictureInPictureWindow()?.webContents.send(
                         EMBEDDED_MPV_FRAME_SOURCE_CHANGED,
                         { sessionId, source }
                     );
@@ -1275,6 +1280,14 @@ export class EmbeddedMpvNativeService {
         );
     }
 
+    /** The session's current state (position, duration…), or null. */
+    getSession(sessionId: string): EmbeddedMpvSession | null {
+        if (!this.sessions.has(sessionId)) {
+            return null;
+        }
+        return this.refreshSession(sessionId);
+    }
+
     private refreshSession(sessionId: string): EmbeddedMpvSession | null {
         const addon = this.getAddon();
         const session = this.sessions.get(sessionId);
@@ -1482,6 +1495,10 @@ export class EmbeddedMpvNativeService {
         }
 
         App.mainWindow.webContents.send(EMBEDDED_MPV_SESSION_UPDATE, session);
+        getPictureInPictureWindow()?.webContents.send(
+            EMBEDDED_MPV_SESSION_UPDATE,
+            session
+        );
     }
 
     private getRuntimeSession(sessionId: string): EmbeddedMpvRuntimeSession {

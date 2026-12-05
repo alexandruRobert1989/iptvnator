@@ -35,6 +35,11 @@ import {
 } from '../services/embedded-mpv-native.service';
 import { readEmbeddedMpvSessionOptions } from '../services/embedded-mpv-session-options';
 import {
+    closeOrphanPictureInPicture,
+    deferSessionDisposal,
+    setPictureInPicturePositionReader,
+} from '../services/pip-window.service';
+import {
     waitForLoginShellPath,
     whenLoginShellPathSettled,
 } from '../startup/login-shell-path';
@@ -110,6 +115,7 @@ handleEmbeddedMpv(
         // Apply an explicit Off at initialization; async sid and loadfile
         // commands can run out of order in libmpv.
         const options = readEmbeddedMpvSessionOptions();
+        closeOrphanPictureInPicture();
         return getService().createSession(
             bounds,
             title,
@@ -226,9 +232,28 @@ handleEmbeddedMpv(EMBEDDED_MPV_SELECT_RECORDING_FOLDER, () =>
     getService().selectRecordingFolder()
 );
 
-handleEmbeddedMpv(EMBEDDED_MPV_DISPOSE_SESSION, (sessionId: string) =>
-    getService().disposeSession(sessionId)
-);
+setPictureInPicturePositionReader((sessionId) => {
+    const session = getService().getSession(sessionId) ?? null;
+    return session
+        ? {
+              positionSeconds: session.positionSeconds,
+              durationSeconds: session.durationSeconds,
+          }
+        : null;
+});
+
+handleEmbeddedMpv(EMBEDDED_MPV_DISPOSE_SESSION, (sessionId: string) => {
+    // Leaving the player page while the picture-in-picture window shows
+    // this film: it keeps playing there until that window closes.
+    if (
+        deferSessionDisposal(sessionId, () =>
+            getService().disposeSession(sessionId)
+        )
+    ) {
+        return null;
+    }
+    return getService().disposeSession(sessionId);
+});
 
 handleEmbeddedMpv(EMBEDDED_MPV_GET_FRAME_SOURCE, (sessionId: string) =>
     getService().getFrameSource(sessionId)

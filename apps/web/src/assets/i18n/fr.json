@@ -813,6 +813,7 @@
             "AUDIO_TRACKS": "Pistes audio",
             "SOUND_OUTPUT": "Sortie audio",
             "SOUND_OUTPUT_AUTO": "Sortie du système",
+            "PLAYING_IN_PIP": "Lecture en image dans l’image",
             "ENTER_FLOATING": "Fenêtre flottante",
             "EXIT_FLOATING": "Revenir à la fenêtre normale",
             "SUBTITLES": "Sous-titres",

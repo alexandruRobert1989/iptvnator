@@ -8,6 +8,7 @@ import {
     effect,
     inject,
     signal,
+    untracked,
 } from '@angular/core';
 import { MatIcon } from '@angular/material/icon';
 import { MatSnackBar } from '@angular/material/snack-bar';
@@ -38,6 +39,7 @@ import {
 import {
     type PlaybackFallbackRequest,
     PortalInlinePlayerComponent,
+    PipReturnService,
 } from '@iptvnator/ui/playback';
 import {
     DownloadsService,
@@ -135,6 +137,7 @@ export class VodDetailsRouteComponent implements OnInit, OnDestroy {
     readonly isWatched = this.watched.isWatched;
     readonly canToggleWatched = this.watched.canToggle;
     readonly selectedVodId = this.selection.selectedVodId;
+    private readonly pipReturn = inject(PipReturnService);
     readonly playbackSessionKey = this.selection.playbackSessionKey;
     readonly providerOnly = this.selection.providerOnly;
     readonly selectedItem = this.selection.selectedItem;
@@ -301,6 +304,45 @@ export class VodDetailsRouteComponent implements OnInit, OnDestroy {
             this.playback.routePlaybackPosition.set(null);
             this.msUi.reset();
             this.initializeVodDetails(playlistId, vodId);
+        });
+
+        // Note this film's own page address (picture-in-picture's "Back to
+        // the app" reopens it, even when the film was started elsewhere).
+        effect(() => {
+            const item = this.selectedItem() as {
+                movie_data?: { category_id?: string | number };
+            } | null;
+            const playlistId = this.xtreamStore.currentPlaylist()?.id;
+            const vodId = this.selectedVodId();
+            const categoryId =
+                this.route.snapshot.params['categoryId'] ??
+                item?.movie_data?.category_id;
+            if (!playlistId || !Number.isFinite(vodId) || vodId <= 0) return;
+            if (categoryId == null || categoryId === '') return;
+            untracked(() =>
+                this.pipReturn.noteFilmPage(
+                    playlistId,
+                    vodId,
+                    `/workspace/xtreams/${playlistId}/vod/${categoryId}/${vodId}`
+                )
+            );
+        });
+
+        // "Back to the app" from the picture-in-picture window: start the
+        // film again once its page and its saved position are loaded.
+        effect(() => {
+            const item = this.playableVodItem();
+            const playlistId = this.xtreamStore.currentPlaylist()?.id;
+            const vodId = this.selectedVodId();
+            if (
+                !item ||
+                !playlistId ||
+                !this.playback.hasPlaybackPosition() ||
+                !untracked(() => this.pipReturn.consumeResume(playlistId, vodId))
+            ) {
+                return;
+            }
+            untracked(() => void this.onPrimaryAction(item));
         });
 
         this.watched.bind(this.selectedVodId);

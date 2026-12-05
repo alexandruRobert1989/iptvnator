@@ -12,11 +12,19 @@ import {
     WINDOW_GET_ZOOM_LEVEL,
     WINDOW_MINIMIZE,
     WINDOW_SET_FLOATING,
+    PICTURE_IN_PICTURE_ASPECT,
+    PICTURE_IN_PICTURE_CLOSE,
+    PICTURE_IN_PICTURE_OPEN,
     WINDOW_ZOOM_LEVEL_APPLIED,
     WINDOW_TOGGLE_FULLSCREEN,
     WINDOW_TOGGLE_MAXIMIZE,
 } from '@iptvnator/shared/interfaces';
 import { toggleFullScreen } from '../services/native-fullscreen-transitions';
+import {
+    closePictureInPicture,
+    openPictureInPicture,
+    setPictureInPictureAspect,
+} from '../services/pip-window.service';
 import {
     markZoomLevelApplied,
     readPersistedZoomLevel,
@@ -154,6 +162,28 @@ ipcMain.handle(WINDOW_SET_FLOATING, (event, enable: unknown): boolean => {
         win.setBounds(saved.bounds);
     }
     return false;
+});
+
+ipcMain.handle(
+    PICTURE_IN_PICTURE_OPEN,
+    (_event, sessionId: unknown, title: unknown, origin: unknown): boolean =>
+        typeof sessionId === 'string' && sessionId.length > 0
+            ? openPictureInPicture(
+                  sessionId,
+                  typeof title === 'string' ? title : '',
+                  origin && typeof origin === 'object' ? origin : null
+              )
+            : false
+);
+
+ipcMain.handle(PICTURE_IN_PICTURE_ASPECT, (_event, ratio: unknown) => {
+    if (typeof ratio === 'number') {
+        setPictureInPictureAspect(ratio);
+    }
+});
+
+ipcMain.handle(PICTURE_IN_PICTURE_CLOSE, (_event, backToApp: unknown) => {
+    closePictureInPicture(backToApp === true);
 });
 
 // win.close() (instead of app.quit()) so the window's 'close' handler still

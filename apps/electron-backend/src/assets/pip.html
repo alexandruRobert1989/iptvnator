@@ -1,0 +1,264 @@
+<!doctype html>
+<html>
+    <head>
+        <meta charset="utf-8" />
+        <meta
+            http-equiv="Content-Security-Policy"
+            content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'"
+        />
+        <title>IPTVnator</title>
+        <style>
+            html,
+            body {
+                margin: 0;
+                height: 100%;
+                background: #000;
+                overflow: hidden;
+                font: 13px -apple-system, BlinkMacSystemFont, sans-serif;
+                color: #e7ecf3;
+                user-select: none;
+            }
+            canvas {
+                position: absolute;
+                inset: 0;
+                width: 100%;
+                height: 100%;
+                /* Never stretched: the film keeps its shape. */
+                object-fit: contain;
+            }
+            /* The window has no title bar: the top strip moves it. */
+            .drag {
+                position: absolute;
+                inset: 0 0 auto 0;
+                height: 34px;
+                -webkit-app-region: drag;
+                app-region: drag;
+            }
+            .ui {
+                position: absolute;
+                inset: 0;
+                opacity: 0;
+                transition: opacity 160ms ease;
+                pointer-events: none;
+                background: linear-gradient(
+                    rgba(0, 0, 0, 0.55),
+                    transparent 30%,
+                    transparent 65%,
+                    rgba(0, 0, 0, 0.65)
+                );
+            }
+            body.active .ui {
+                opacity: 1;
+            }
+            .title {
+                position: absolute;
+                top: 9px;
+                left: 12px;
+                right: 84px;
+                white-space: nowrap;
+                overflow: hidden;
+                text-overflow: ellipsis;
+                opacity: 0.85;
+            }
+            .corner {
+                position: absolute;
+                top: 4px;
+                right: 6px;
+                display: flex;
+                gap: 2px;
+            }
+            .bar {
+                position: absolute;
+                left: 0;
+                right: 0;
+                bottom: 8px;
+                display: flex;
+                justify-content: center;
+                gap: 6px;
+            }
+            button {
+                pointer-events: auto;
+                -webkit-app-region: no-drag;
+                app-region: no-drag;
+                width: 34px;
+                height: 34px;
+                border: 0;
+                border-radius: 17px;
+                background: rgba(0, 0, 0, 0.35);
+                color: #e7ecf3;
+                cursor: pointer;
+                display: grid;
+                place-items: center;
+                padding: 0;
+            }
+            button:hover {
+                background: rgba(255, 255, 255, 0.18);
+            }
+            button.main {
+                width: 42px;
+                height: 42px;
+                border-radius: 21px;
+                background: #3474e8;
+            }
+            svg {
+                width: 20px;
+                height: 20px;
+                fill: currentColor;
+            }
+        </style>
+    </head>
+    <body>
+        <canvas data-embedded-mpv-frame></canvas>
+        <div class="drag"></div>
+        <div class="ui">
+            <div class="title" id="title"></div>
+            <div class="corner">
+                <button id="back" title="Back to the app">
+                    <svg viewBox="0 0 24 24">
+                        <path
+                            d="M19 7v4H5.83l3.58-3.59L8 6l-6 6 6 6 1.41-1.41L5.83 13H21V7z"
+                        />
+                    </svg>
+                </button>
+                <button id="close" title="Close">
+                    <svg viewBox="0 0 24 24">
+                        <path
+                            d="M19 6.41 17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12z"
+                        />
+                    </svg>
+                </button>
+            </div>
+            <div class="bar">
+                <button id="rewind" title="-10 s">
+                    <svg viewBox="0 0 24 24">
+                        <path d="M11 18V6l-8.5 6 8.5 6zm.5-6 8.5 6V6l-8.5 6z" />
+                    </svg>
+                </button>
+                <button id="play" class="main" title="Play / pause">
+                    <svg viewBox="0 0 24 24" id="playIcon">
+                        <path d="M6 19h4V5H6v14zm8-14v14h4V5h-4z" />
+                    </svg>
+                </button>
+                <button id="forward" title="+10 s">
+                    <svg viewBox="0 0 24 24">
+                        <path d="M4 18l8.5-6L4 6v12zm9-12v12l8.5-6L13 6z" />
+                    </svg>
+                </button>
+            </div>
+        </div>
+        <script>
+            (() => {
+            const params = new URLSearchParams(location.search);
+            const sessionId = params.get('session') || '';
+            const api = window.electron;
+            document.getElementById('title').textContent =
+                params.get('title') || '';
+            // Named in the Dock's window list, apart from the main window.
+            document.title = params.get('title')
+                ? 'Picture-in-picture · ' + params.get('title')
+                : 'Picture-in-picture';
+
+            const PAUSE = 'M6 19h4V5H6v14zm8-14v14h4V5h-4z';
+            const PLAY = 'M8 5v14l11-7z';
+            let paused = false;
+            const showPaused = (value) => {
+                paused = value;
+                document
+                    .querySelector('#playIcon path')
+                    .setAttribute('d', paused ? PLAY : PAUSE);
+            };
+            const follow = (session) => {
+                if (session && session.id === sessionId) {
+                    showPaused(session.status === 'paused');
+                }
+            };
+
+            // Controls show while the mouse moves, then fade.
+            let hideTimer = 0;
+            const wake = () => {
+                document.body.classList.add('active');
+                clearTimeout(hideTimer);
+                hideTimer = setTimeout(
+                    () => document.body.classList.remove('active'),
+                    2200
+                );
+            };
+            document.addEventListener('mousemove', wake);
+            document.addEventListener('mouseleave', () =>
+                document.body.classList.remove('active')
+            );
+
+            document.getElementById('play').onclick = async () =>
+                follow(await api.setEmbeddedMpvPaused(sessionId, !paused));
+            document.getElementById('rewind').onclick = () =>
+                api.seekEmbeddedMpvBy(sessionId, -10);
+            document.getElementById('forward').onclick = () =>
+                api.seekEmbeddedMpvBy(sessionId, 10);
+            document.getElementById('back').onclick = () =>
+                api.closePictureInPicture(true);
+            document.getElementById('close').onclick = () =>
+                api.closePictureInPicture(false);
+            document.addEventListener('keydown', (event) => {
+                if (event.key === ' ') {
+                    event.preventDefault();
+                    document.getElementById('play').click();
+                } else if (event.key === 'Escape') {
+                    api.closePictureInPicture(true);
+                }
+            });
+
+            api.onEmbeddedMpvSessionUpdate(follow);
+            // Connecting the video while the window is still hidden draws
+            // nothing: wait until it is on screen and painting, connect,
+            // then connect once more a moment later (what fixed it by hand).
+            const attach = async (tries) => {
+                let attached = false;
+                try {
+                    attached =
+                        await api.attachEmbeddedMpvFrameView(sessionId);
+                } catch {
+                    attached = false;
+                }
+                if (!attached && tries > 1) {
+                    setTimeout(() => attach(tries - 1), 500);
+                }
+                return attached;
+            };
+            const nextFrames = () =>
+                new Promise((resolve) =>
+                    requestAnimationFrame(() => requestAnimationFrame(resolve))
+                );
+            const whenVisible = () =>
+                document.visibilityState === 'visible'
+                    ? Promise.resolve()
+                    : new Promise((resolve) =>
+                          document.addEventListener(
+                              'visibilitychange',
+                              () =>
+                                  document.visibilityState === 'visible' &&
+                                  resolve(),
+                          )
+                      );
+            // Once the film's size is known, give the window its shape.
+            let ratio = 0;
+            const canvas = document.querySelector('canvas');
+            setInterval(() => {
+                const width = canvas.width;
+                const height = canvas.height;
+                if (width <= 300 || height <= 150) return;
+                const next = width / height;
+                if (Math.abs(next - ratio) > 0.01) {
+                    ratio = next;
+                    api.setPictureInPictureAspect?.(ratio);
+                }
+            }, 500);
+
+            whenVisible()
+                .then(nextFrames)
+                .then(() => attach(30))
+                .then(() => setTimeout(() => attach(10), 1200));
+            wake();
+            })();
+        </script>
+    </body>
+</html>

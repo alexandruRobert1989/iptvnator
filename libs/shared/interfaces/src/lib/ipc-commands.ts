@@ -142,6 +142,16 @@ export const WINDOW_TOGGLE_MAXIMIZE = 'WINDOW:TOGGLE_MAXIMIZE';
 export const WINDOW_TOGGLE_FULLSCREEN = 'WINDOW:TOGGLE_FULLSCREEN';
 /** Small always-on-top window for the player (true) / back to normal (false). */
 export const WINDOW_SET_FLOATING = 'WINDOW:SET_FLOATING';
+/** Picture-in-picture window of the frame-copy player. */
+export const PICTURE_IN_PICTURE_OPEN = 'PICTURE_IN_PICTURE:OPEN';
+export const PICTURE_IN_PICTURE_CLOSE = 'PICTURE_IN_PICTURE:CLOSE';
+export const PICTURE_IN_PICTURE_ASPECT = 'PICTURE_IN_PICTURE:ASPECT';
+/** Main window ← main process: reopen the film at { sessionId, positionSeconds, durationSeconds }. */
+export const PICTURE_IN_PICTURE_RETURN = 'PICTURE_IN_PICTURE:RETURN';
+/** Main window ← main process: the window opened (payload: session id). */
+export const PICTURE_IN_PICTURE_OPENED = 'PICTURE_IN_PICTURE:OPENED';
+/** Main window ← main process: the window closed (payload: session id). */
+export const PICTURE_IN_PICTURE_CLOSED = 'PICTURE_IN_PICTURE:CLOSED';
 export const WINDOW_CLOSE = 'WINDOW:CLOSE';
 export const WINDOW_GET_STATE = 'WINDOW:GET_STATE';
 export const WINDOW_STATE_CHANGED = 'WINDOW:STATE_CHANGED';

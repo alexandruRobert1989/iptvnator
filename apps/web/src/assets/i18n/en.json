@@ -813,6 +813,7 @@
             "AUDIO_TRACKS": "Audio tracks",
             "SOUND_OUTPUT": "Sound output",
             "SOUND_OUTPUT_AUTO": "System default",
+            "PLAYING_IN_PIP": "Playing in picture-in-picture",
             "ENTER_FLOATING": "Floating window",
             "EXIT_FLOATING": "Back to the normal window",
             "SUBTITLES": "Subtitles",

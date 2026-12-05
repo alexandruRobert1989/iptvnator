@@ -3,6 +3,7 @@ export * from './lib/audio-player/audio-player.component';
 export * from './lib/embedded-mpv-player/embedded-mpv-overlay-visibility.service';
 export * from './lib/embedded-mpv-player/embedded-mpv-player.component';
 export * from './lib/embedded-mpv-player/embedded-mpv-session-controller';
+export * from './lib/embedded-mpv-player/pip-return.service';
 export * from './lib/external-player-info-dialog/external-player-info-dialog.component';
 export * from './lib/fullscreen-channel-panel';
 export * from './lib/fullscreen-episode-panel';

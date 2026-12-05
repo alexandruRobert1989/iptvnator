@@ -28,8 +28,19 @@
                  and dialogs stack above it without native-layer tricks. -->
             <canvas
                 class="embedded-mpv-player__frame-canvas"
+                [class.embedded-mpv-player__frame-canvas--hidden]="
+                    playingInPip()
+                "
                 data-embedded-mpv-frame
             ></canvas>
+            @if (playingInPip()) {
+                <div class="embedded-mpv-player__pip-note">
+                    <mat-icon>picture_in_picture_alt</mat-icon>
+                    <p>
+                        {{ 'EMBEDDED_MPV.PLAYER.PLAYING_IN_PIP' | translate }}
+                    </p>
+                </div>
+            }
         }
         @if (isErrored() || isReconnecting() || isLiveEnded()) {
             <div

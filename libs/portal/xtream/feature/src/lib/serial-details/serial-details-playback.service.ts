@@ -43,6 +43,7 @@ import {
     injectXtreamRecentHistory,
     xtreamPlayedDetail,
 } from '../xtream-recent-history';
+import { PipReturnService } from '@iptvnator/ui/playback';
 import { XTREAM_SERIES_RESUME_TARGET } from './serial-details-resume-target.token';
 import {
     externalEpisodeSessionIds,
@@ -86,6 +87,7 @@ export class SerialDetailsPlaybackService {
     readonly externalPlayback = inject(PORTAL_EXTERNAL_PLAYBACK);
     private readonly recordRecentItem = injectXtreamRecentHistory();
     private readonly resumeTarget = inject(XTREAM_SERIES_RESUME_TARGET);
+    private readonly pipReturn = inject(PipReturnService);
     private readonly seasonWatch = inject(SerialDetailsSeasonWatchService);
     private readonly logger = createLogger('SerialDetailsPlayback');
     private readonly savePosition = (
@@ -185,6 +187,32 @@ export class SerialDetailsPlaybackService {
             }
 
             untracked(() => this.playEpisode(episode));
+        });
+
+        // "Back to the app" from the picture-in-picture window: play the
+        // episode it was showing, from its saved position, like a resume
+        // from Continue watching.
+        effect(() => {
+            const selectedItem = this.selectedItem();
+            const playlistId = this.currentPlaylistId();
+            const seriesId = Number(selectedItem?.series_id ?? 0);
+            if (!selectedItem || !playlistId || !seriesId) {
+                return;
+            }
+            const target = untracked(() =>
+                this.pipReturn.consumeEpisodeResume(playlistId, seriesId)
+            );
+            if (!target) {
+                return;
+            }
+            const episode = this.playbackPositionState.takeResumeEpisode({
+                playlistId,
+                selectedItem,
+                target,
+            });
+            if (episode) {
+                untracked(() => this.playEpisode(episode));
+            }
         });
 
         const unsubscribePositionUpdates =

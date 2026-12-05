@@ -15,6 +15,8 @@ import {
     RecordingStoppedEvent,
     ResolvedPortalPlayback,
 } from '@iptvnator/shared/interfaces';
+import { PipReturnService } from './pip-return.service';
+import { Router } from '@angular/router';
 import { TranslateService } from '@ngx-translate/core';
 import { injectTranslationTick } from '@iptvnator/services';
 import {
@@ -131,7 +133,7 @@ export class EmbeddedMpvControlsAdapter implements PlayerController {
             playbackSpeed: optionalCapabilities?.playbackSpeed ?? false,
             aspectRatio: optionalCapabilities?.aspectOverride ?? false,
             recording: optionalCapabilities?.recording ?? false,
-            pictureInPicture: false,
+            pictureInPicture: this.pipAvailable(),
             fullscreen: true,
             seriesNavigation: !isLive && context.seriesNavigation() !== null,
             streamStats: this.hasStreamStats(),
@@ -232,8 +234,9 @@ export class EmbeddedMpvControlsAdapter implements PlayerController {
                 ),
                 transitionKey: this.recordingTransitionKey(),
             },
-            pictureInPictureActive: false,
-            canPictureInPicture: false,
+            pictureInPictureActive: this.pipActive(),
+            canPictureInPicture:
+                this.pipAvailable() && this.controller.sessionId() !== null,
             canPreviousEpisode:
                 hasSeriesNavigation && seriesNavigation?.canPrevious === true,
             canNextEpisode:
@@ -261,10 +264,55 @@ export class EmbeddedMpvControlsAdapter implements PlayerController {
         setPlaybackSpeed: (speed) => void this.controller.setSpeed(speed),
         setAspectRatio: (value) => void this.controller.setAspect(value),
         toggleRecording: () => void this.toggleRecording(),
-        togglePictureInPicture: () => undefined,
+        togglePictureInPicture: () => void this.togglePictureInPicture(),
     };
 
+    // Picture-in-picture: a separate always-on-top window showing the same
+    // frame-copy session while this window stays usable.
+    private readonly pipActive = signal(false);
+    private readonly router = inject(Router);
+    private readonly pipReturn = inject(PipReturnService);
+    private readonly pipAvailable = computed(
+        () =>
+            this.controller.isFrameCopyEngine() &&
+            typeof window !== 'undefined' &&
+            typeof window.electron?.openPictureInPicture === 'function'
+    );
+
+    private async togglePictureInPicture(): Promise<void> {
+        const electron = window.electron;
+        if (this.pipActive()) {
+            this.pipActive.set(false);
+            await electron?.closePictureInPicture?.(true);
+            return;
+        }
+        const sessionId = this.controller.sessionId();
+        if (!sessionId || !electron?.openPictureInPicture) {
+            return;
+        }
+        const playback = this.configuredContext()?.playback();
+        const title = playback?.title ?? '';
+        // Travels with the window and comes back with "Back to the app".
+        // The film's own page (where it can restart), else where we are.
+        const origin = {
+            url:
+                this.pipReturn.filmPageUrl(playback?.contentInfo) ??
+                this.router.url,
+            contentInfo: playback?.contentInfo ?? null,
+        };
+        const opened = await electron.openPictureInPicture(
+            sessionId,
+            title,
+            origin
+        );
+        this.pipActive.set(opened === true);
+    }
+
     constructor() {
+        window.electron?.onPictureInPictureClosed?.(() =>
+            this.pipActive.set(false)
+        );
+
         effect((onCleanup) => {
             if (!this.recordingActive()) {
                 return;

@@ -63,6 +63,7 @@ import type { PlayerTimeUpdate } from '../playback-history/player-time-update';
 
 const RECORDING_MESSAGE_DISMISS_DELAY_MS = 5000;
 
+import { PipReturnService } from './pip-return.service';
 @Component({
     selector: 'app-embedded-mpv-player',
     templateUrl: './embedded-mpv-player.component.html',
@@ -155,6 +156,24 @@ export class EmbeddedMpvPlayerComponent implements OnDestroy {
     readonly aspectPresets = ASPECT_PRESETS;
 
     readonly isSupported = computed(() => this.support()?.supported ?? false);
+    /** Session shown in the picture-in-picture window, if any. */
+    private readonly pipSessionId = signal<string | null>(null);
+    /** This player's film plays in the picture-in-picture window. */
+    readonly playingInPip = computed(
+        () =>
+            this.pipSessionId() !== null &&
+            this.pipSessionId() === this.controller.sessionId()
+    );
+    private readonly pipReturn = inject(PipReturnService);
+    private readonly pipListeners = [
+        window.electron?.onPictureInPictureOpened?.((id) =>
+            this.pipSessionId.set(id)
+        ),
+        window.electron?.onPictureInPictureClosed?.(() =>
+            this.pipSessionId.set(null)
+        ),
+    ];
+
     readonly isFrameCopyEngine = computed(
         () => this.support()?.engine === 'frame-copy'
     );
@@ -641,6 +660,8 @@ export class EmbeddedMpvPlayerComponent implements OnDestroy {
     }
 
     ngOnDestroy(): void {
+        this.pipListeners.forEach((unsubscribe) => unsubscribe?.());
+
         this.shortcuts.detach();
         this.feedback.dispose();
         if (typeof document !== 'undefined') {
