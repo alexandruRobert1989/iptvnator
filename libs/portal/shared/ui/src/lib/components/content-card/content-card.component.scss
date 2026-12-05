@@ -46,3 +46,25 @@
 .content-card__activation:focus-visible .cover-title-overlay {
     opacity: 1;
 }
+
+.card-action {
+    align-self: flex-start;
+    margin: 2px 0 0 8px;
+    padding: 2px 0;
+    border: 0;
+    background: none;
+    color: var(--mat-sys-primary, #8ab4f8);
+    font: inherit;
+    font-size: 12px;
+    cursor: pointer;
+
+    &:hover:not(:disabled) {
+        text-decoration: underline;
+    }
+
+    &:disabled {
+        color: inherit;
+        opacity: 0.6;
+        cursor: default;
+    }
+}

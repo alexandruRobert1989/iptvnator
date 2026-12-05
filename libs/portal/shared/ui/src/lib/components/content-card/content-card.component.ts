@@ -40,6 +40,9 @@ export class ContentCardComponent {
     readonly title = input.required<string>();
     readonly disabled = input(false);
     readonly statusLabel = input('');
+    /** A small action under the card (« Check tracks »); none when empty. */
+    readonly actionLabel = input('');
+    readonly actionDisabled = input(false);
 
     /** Content type (live, movie, series) */
     readonly type = input<string>();
@@ -72,6 +75,12 @@ export class ContentCardComponent {
 
     /** Emitted when the remove button is clicked */
     readonly remove = output<void>();
+    readonly action = output<void>();
+
+    onActionClick(event: Event): void {
+        event.stopPropagation();
+        this.action.emit();
+    }
     /** A failed poster URL falls back per card; a new URL gets a fresh try. */
     protected readonly artworkFailed = linkedSignal({
         source: this.posterUrl,

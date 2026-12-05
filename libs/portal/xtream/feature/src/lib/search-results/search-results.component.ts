@@ -5,6 +5,7 @@ import {
     computed,
     effect,
     inject,
+    Injector,
     linkedSignal,
     signal,
     untracked,
@@ -14,11 +15,14 @@ import { MatCheckboxModule } from '@angular/material/checkbox';
 import { MatIcon } from '@angular/material/icon';
 import { MatProgressSpinner } from '@angular/material/progress-spinner';
 import { ActivatedRoute, Router } from '@angular/router';
-import { TranslatePipe } from '@ngx-translate/core';
+import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import { DatabaseService } from '@iptvnator/services';
 import { ContentCardComponent } from '@iptvnator/portal/shared/ui';
 import { SearchLayoutComponent } from '@iptvnator/portal/shared/ui';
-import { WorkspaceBackNavigationService } from '@iptvnator/portal/shared/data-access';
+import {
+    VodSourceResolverService,
+    WorkspaceBackNavigationService,
+} from '@iptvnator/portal/shared/data-access';
 import {
     buildXtreamNavigationTarget,
     queryParamSignal,
@@ -34,7 +38,42 @@ import {
 import {
     GlobalSearchResult,
     isM3uGlobalSearchResult,
+    StreamTracksResult,
 } from '@iptvnator/shared/interfaces';
+
+/** ISO 639-2 bibliographic codes files often carry → the codes Intl knows. */
+const BIBLIOGRAPHIC_LANGUAGE_CODES: Record<string, string> = {
+    fre: 'fra', ger: 'deu', chi: 'zho', dut: 'nld', cze: 'ces', gre: 'ell',
+    rum: 'ron', per: 'fas', arm: 'hye', geo: 'kat', ice: 'isl', mac: 'mkd',
+    may: 'msa', slo: 'slk', alb: 'sqi', bur: 'mya', baq: 'eus', wel: 'cym',
+    tib: 'bod',
+};
+
+/** « por » → « Portuguese » in the interface language; unknown codes as they are. */
+export function trackLanguageName(code: string, locale: string): string {
+    const normalized = BIBLIOGRAPHIC_LANGUAGE_CODES[code] ?? code;
+    // Intl.DisplayNames exists in Electron's Chromium; the TS lib here predates it.
+    const DisplayNames = (
+        Intl as unknown as {
+            DisplayNames?: new (
+                locales: string[],
+                options: { type: 'language' }
+            ) => { of(code: string): string | undefined };
+        }
+    ).DisplayNames;
+    try {
+        const name = DisplayNames ? new DisplayNames([locale, 'en'], { type: 'language' }).of(normalized) : undefined;
+        if (name && name.toLowerCase() !== normalized.toLowerCase()) {
+            return name.charAt(0).toLocaleUpperCase(locale) + name.slice(1);
+        }
+    } catch {
+        // An invalid code: shown as it is.
+    }
+    return code;
+}
+
+/** A track check's state for one result. */
+type TrackCheck = { state: 'checking' } | { state: 'done'; label: string };
 
 interface GlobalSearchResultGroup {
     playlistId: string;
@@ -93,6 +132,18 @@ export class SearchResultsComponent implements AfterViewInit {
     readonly activatedRoute = inject(ActivatedRoute);
     readonly databaseService = inject(DatabaseService);
     private readonly backNavigation = inject(WorkspaceBackNavigationService);
+    // Fetched when a check runs: neither is needed to show the results.
+    private readonly injector = inject(Injector);
+    private get vodSources(): VodSourceResolverService {
+        return this.injector.get(VodSourceResolverService);
+    }
+    private get translate(): TranslateService {
+        return this.injector.get(TranslateService);
+    }
+    /** « Check tracks » results, per result id. */
+    readonly trackChecks = signal<Record<string, TrackCheck>>({});
+    /** The tracks can be read only in the desktop app (ffprobe in the main process). */
+    readonly canCheckTracks = !!window.electron?.probeStreamTracks;
     private readonly logger = createLogger('XtreamSearchResults');
     readonly routeSearchTerm = queryParamSignal(
         this.activatedRoute,
@@ -574,6 +625,111 @@ export class SearchResultsComponent implements AfterViewInit {
         }
 
         return item.type;
+    }
+
+    /** A film of an Xtream playlist: its file can be checked. */
+    tracksCheckable(item: XtreamSearchResultItem): boolean {
+        return (
+            this.canCheckTracks &&
+            item.type === 'movie' &&
+            !isM3uGlobalSearchResult(item as GlobalSearchResult) &&
+            !!(item.playlist_id ?? this.xtreamStore.playlistId())
+        );
+    }
+
+    trackKey(item: XtreamSearchResultItem): string {
+        return `${item.playlist_id ?? this.xtreamStore.playlistId()}:${item.xtream_id}`;
+    }
+
+    /** The card's action: « Check tracks », « Checking… », or none once checked. */
+    trackActionLabel(item: XtreamSearchResultItem): string {
+        if (!this.tracksCheckable(item)) {
+            return '';
+        }
+        const check = this.trackChecks()[this.trackKey(item)];
+        if (!check) {
+            return this.translate.instant('PORTALS.SEARCH_VIEW.CHECK_TRACKS');
+        }
+        return check.state === 'checking'
+            ? this.translate.instant('PORTALS.SEARCH_VIEW.CHECKING_TRACKS')
+            : '';
+    }
+
+    /** The line under the title: the category, then what the check found. */
+    resultLabel(item: XtreamSearchResultItem): string {
+        const check = this.trackChecks()[this.trackKey(item)];
+        const category = this.categoryOf(item);
+        if (check?.state !== 'done') {
+            return category;
+        }
+        return category ? `${category} · ${check.label}` : check.label;
+    }
+
+    /**
+     * Reads the start of the film's file (ffprobe in the main process) and
+     * shows its audio and subtitle languages — the provider does not say
+     * them, and a category name can be wrong.
+     */
+    async checkTracks(item: XtreamSearchResultItem): Promise<void> {
+        const key = this.trackKey(item);
+        const playlistId = item.playlist_id ?? this.xtreamStore.playlistId();
+        if (!this.tracksCheckable(item) || !playlistId || this.trackChecks()[key]?.state === 'checking') {
+            return;
+        }
+        const set = (check: TrackCheck) => this.trackChecks.update((all) => ({ ...all, [key]: check }));
+        const failed = (reason = 'PORTALS.SEARCH_VIEW.TRACKS_FAILED') =>
+            set({ state: 'done', label: this.translate.instant(reason) });
+        set({ state: 'checking' });
+        try {
+            const resolved = await this.vodSources.resolve({
+                id: `${playlistId}:xtream:${item.xtream_id}`,
+                playlistId: String(playlistId),
+                playlistName: String(item.playlist_name ?? ''),
+                portalType: 'xtream',
+                contentId: Number(item.xtream_id),
+                rawTitle: item.title,
+                matchConfidence: 'exact',
+                posterUrl: item.poster_url ?? null,
+            });
+            const playback = resolved?.playback;
+            if (!playback?.streamUrl) {
+                failed();
+                return;
+            }
+            const result = await window.electron.probeStreamTracks!(playback.streamUrl, {
+                userAgent: playback.userAgent ?? null,
+                referer: playback.referer ?? null,
+                origin: playback.origin ?? null,
+            });
+            if (!result.ok) {
+                failed(
+                    result.error === 'ffprobe-missing'
+                        ? 'PORTALS.SEARCH_VIEW.TRACKS_NO_FFPROBE'
+                        : 'PORTALS.SEARCH_VIEW.TRACKS_FAILED'
+                );
+                return;
+            }
+            set({ state: 'done', label: this.tracksLabel(result) });
+        } catch (error) {
+            this.logger.warn('Reading the tracks failed:', error);
+            failed();
+        }
+    }
+
+    /** « Audio: Portuguese · Subtitles: English, French ». */
+    tracksLabel(result: StreamTracksResult): string {
+        const tr = (key: string, params?: object) => this.translate.instant(key, params);
+        const locale = this.translate.currentLang || 'en';
+        const none = tr('PORTALS.SEARCH_VIEW.TRACKS_NONE');
+        const name = (code: string | null) =>
+            code ? trackLanguageName(code, locale) : tr('PORTALS.SEARCH_VIEW.TRACKS_UNLABELLED');
+        const unique = (names: string[]) => [...new Set(names)].join(', ');
+        const audio = result.audio.length ? unique(result.audio.map((a) => name(a.language))) : none;
+        const picture = tr('PORTALS.SEARCH_VIEW.TRACKS_PICTURE');
+        const subtitles = result.subtitles.length
+            ? unique(result.subtitles.map((s) => name(s.language) + (s.text ? '' : ` (${picture})`)))
+            : none;
+        return `${tr('PORTALS.SEARCH_VIEW.TRACKS_AUDIO', { languages: audio })} · ${tr('PORTALS.SEARCH_VIEW.TRACKS_SUBTITLES', { languages: subtitles })}`;
     }
 
     /**

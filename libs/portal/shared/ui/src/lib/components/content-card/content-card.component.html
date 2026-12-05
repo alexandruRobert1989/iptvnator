@@ -77,6 +77,17 @@
         }
     </div>
 
+    @if (actionLabel()) {
+        <button
+            type="button"
+            class="card-action"
+            [disabled]="actionDisabled()"
+            (click)="onActionClick($event)"
+        >
+            {{ actionLabel() }}
+        </button>
+    }
+
     @if (showRemoveButton()) {
         <button
             mat-icon-button

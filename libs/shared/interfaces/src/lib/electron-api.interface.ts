@@ -65,6 +65,7 @@ import {
     VodSourcePin,
 } from './vod-source.interface';
 import { Settings } from './settings.interface';
+import { StreamTracksResult } from './stream-tracks.interface';
 import {
     TmdbCacheEntry,
     TmdbCacheMediaType,
@@ -1070,6 +1071,11 @@ export interface ElectronBridgeApi {
         /** Playback headers the owning playlist requires, when it has any. */
         headers?: StreamProbeHeaders
     ) => Promise<ElectronBridgeXtreamProbeResult>;
+    /** The audio and subtitle tracks of a stream, read from the start of its file. */
+    probeStreamTracks?: (
+        url: string,
+        headers?: StreamProbeHeaders
+    ) => Promise<StreamTracksResult>;
     refreshPlaylist: (
         payload: PlaylistRefreshPayload
     ) => Promise<Playlist | PlaylistRefreshCancelledResult>;

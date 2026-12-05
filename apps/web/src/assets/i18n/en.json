@@ -1495,6 +1495,15 @@
             "NO_SEARCH_RESULTS": "Nothing found, try to change your search request."
         },
         "SEARCH_VIEW": {
+            "CHECK_TRACKS": "Check tracks",
+            "CHECKING_TRACKS": "Checking tracks…",
+            "TRACKS_AUDIO": "Audio: {{languages}}",
+            "TRACKS_SUBTITLES": "Subtitles: {{languages}}",
+            "TRACKS_NONE": "none",
+            "TRACKS_UNLABELLED": "not labelled",
+            "TRACKS_PICTURE": "picture",
+            "TRACKS_FAILED": "Tracks could not be read",
+            "TRACKS_NO_FFPROBE": "Install ffmpeg to check tracks",
             "ERROR_TITLE": "Search could not be completed",
             "ERROR_DESCRIPTION": "Your query and filters are kept. Try searching again.",
             "INITIAL_TITLE": "Search for content",

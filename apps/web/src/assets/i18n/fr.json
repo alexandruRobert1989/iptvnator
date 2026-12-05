@@ -1495,6 +1495,15 @@
             "NO_SEARCH_RESULTS": "Aucun résultat. Essayez de modifier votre recherche."
         },
         "SEARCH_VIEW": {
+            "CHECK_TRACKS": "Vérifier les pistes",
+            "CHECKING_TRACKS": "Vérification des pistes…",
+            "TRACKS_AUDIO": "Audio : {{languages}}",
+            "TRACKS_SUBTITLES": "Sous-titres : {{languages}}",
+            "TRACKS_NONE": "aucun",
+            "TRACKS_UNLABELLED": "non indiquée",
+            "TRACKS_PICTURE": "image",
+            "TRACKS_FAILED": "Les pistes n'ont pas pu être lues",
+            "TRACKS_NO_FFPROBE": "Installez ffmpeg pour vérifier les pistes",
             "ERROR_TITLE": "La recherche a échoué",
             "ERROR_DESCRIPTION": "Votre recherche et vos filtres sont conservés. Réessayez.",
             "INITIAL_TITLE": "Rechercher du contenu",
