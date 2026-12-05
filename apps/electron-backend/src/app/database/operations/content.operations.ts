@@ -94,6 +94,8 @@ interface XtreamGlobalSearchCandidate {
     xtream_id: number;
     type: string;
     playlist_id: string;
+    /** The provider category it is listed in (« Movies Germany »). */
+    category_name: string;
     playlist_name: string;
 }
 
@@ -310,6 +312,7 @@ async function selectXtreamGlobalSearchCandidatesWithTitleIndex(
             c.xtream_id AS xtream_id,
             c.type AS type,
             cat.playlist_id AS playlist_id,
+            cat.name AS category_name,
             p.name AS playlist_name
         FROM content AS c INDEXED BY idx_content_title
         INNER JOIN categories AS cat ON c.category_id = cat.id
@@ -354,6 +357,7 @@ async function selectXtreamGlobalSearchCandidatesWithFts(
             c.xtream_id AS xtream_id,
             c.type AS type,
             cat.playlist_id AS playlist_id,
+            cat.name AS category_name,
             p.name AS playlist_name
         FROM content_title_fts
         INNER JOIN content AS c ON c.id = content_title_fts.rowid
@@ -405,6 +409,7 @@ async function selectXtreamGlobalSearchCandidatesWithContentScan(
         .select({
             ...selectContentFields(),
             playlist_id: schema.categories.playlistId,
+            category_name: schema.categories.name,
             playlist_name: schema.playlists.name,
         })
         .from(schema.content)
@@ -1073,7 +1078,10 @@ export async function searchContent(
     }
 
     const query = db
-        .select(selectContentFields())
+        .select({
+            ...selectContentFields(),
+            category_name: schema.categories.name,
+        })
         .from(schema.content)
         .innerJoin(
             schema.categories,

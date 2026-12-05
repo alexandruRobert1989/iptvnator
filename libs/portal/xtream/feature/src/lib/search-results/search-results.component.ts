@@ -576,6 +576,20 @@ export class SearchResultsComponent implements AfterViewInit {
         return item.type;
     }
 
+    /**
+     * The category a result is listed in (« Movies Germany »), shown under
+     * its title so the same film found in several categories can be told
+     * apart without opening each one. An M3U channel shows its group.
+     */
+    categoryOf(item: XtreamSearchResultItem): string {
+        const named = (item as { category_name?: string | null }).category_name;
+        if (named) {
+            return named;
+        }
+        const result = item as GlobalSearchResult;
+        return isM3uGlobalSearchResult(result) ? result.group_title || '' : '';
+    }
+
     private getCurrentGlobalSearchResults(): GlobalSearchResult[] {
         return this.xtreamStore.searchResults() as GlobalSearchResult[];
     }

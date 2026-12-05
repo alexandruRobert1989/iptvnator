@@ -35,6 +35,8 @@ export interface GlobalSearchBaseResult {
     type: GlobalSearchContentType;
     playlist_id: string;
     playlist_name: string;
+    /** The provider category the item is listed in (« Movies Germany »). */
+    category_name?: string | null;
 }
 
 export interface XtreamGlobalSearchResult extends GlobalSearchBaseResult {

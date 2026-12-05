@@ -134,6 +134,7 @@
                                             item.poster_url ?? undefined
                                         "
                                         [title]="item.title"
+                        [statusLabel]="categoryOf(item)"
                                         [type]="getDisplayType(item)"
                                         [showPlaceholder]="true"
                                         (cardClick)="selectItem(item)"
@@ -151,6 +152,7 @@
                             [allowPostersOnly]="false"
                             [posterUrl]="item.poster_url ?? undefined"
                             [title]="item.title"
+                        [statusLabel]="categoryOf(item)"
                             [type]="getDisplayType(item)"
                             [showPlaceholder]="true"
                             (cardClick)="selectItem(item)"
@@ -177,6 +179,7 @@
                         [allowPostersOnly]="false"
                         [posterUrl]="item.poster_url ?? undefined"
                         [title]="item.title"
+                        [statusLabel]="categoryOf(item)"
                         [type]="item.type"
                         [showPlaceholder]="true"
                         (cardClick)="selectItem(item)"
