@@ -293,12 +293,19 @@ export class EmbeddedMpvControlsAdapter implements PlayerController {
         const playback = this.configuredContext()?.playback();
         const title = playback?.title ?? '';
         // Travels with the window and comes back with "Back to the app".
-        // The film's own page (where it can restart), else where we are.
+        // The film's / series' own page (where it can restart), a live
+        // channel's page and id, else where we are.
+        const live =
+            playback?.isLive && !playback.contentInfo
+                ? this.pipReturn.liveOrigin()
+                : null;
         const origin = {
             url:
+                live?.url ??
                 this.pipReturn.filmPageUrl(playback?.contentInfo) ??
                 this.router.url,
             contentInfo: playback?.contentInfo ?? null,
+            live: live?.live ?? null,
         };
         const opened = await electron.openPictureInPicture(
             sessionId,

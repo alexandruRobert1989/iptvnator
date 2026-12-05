@@ -79,6 +79,7 @@ import {
     type FullscreenChannelPanelHost,
     type PlaybackFallbackRequest,
     WebPlayerViewComponent,
+    PipReturnService,
 } from '@iptvnator/ui/playback';
 import { LiveEpgPanelSummary } from '@iptvnator/ui/shared-portals';
 import {
@@ -183,6 +184,7 @@ export class LiveStreamLayoutComponent
     private readonly parentalLock = inject(ParentalLockService);
     private readonly databaseService = inject(DatabaseService);
     private readonly liveAutoOpenState = inject(LiveStreamAutoOpenStateService);
+    private readonly pipReturn = inject(PipReturnService);
 
     readonly categories = this.xtreamStore.getCategoriesBySelectedType;
     readonly categoryItemCounts = this.xtreamStore.getCategoryItemCounts;
@@ -686,6 +688,15 @@ export class LiveStreamLayoutComponent
         this.activeLiveProviderCategoryId =
             this.resolveLiveProviderCategoryId(item);
         const playlist = this.xtreamStore.currentPlaylist();
+        // Picture-in-picture's "Back to the app" reopens this channel here.
+        if (playlist?.id && streamUrl) {
+            this.pipReturn.noteLiveChannel(
+                playlist.id,
+                Number(item.xtream_id),
+                streamUrl,
+                this.router.url
+            );
+        }
         this.activePlaylistId = playlist?.id ?? null;
         this.activePlayback.set({
             streamUrl,

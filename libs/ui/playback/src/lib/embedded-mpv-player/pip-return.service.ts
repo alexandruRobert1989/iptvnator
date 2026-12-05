@@ -3,9 +3,15 @@ import { Router } from '@angular/router';
 import { PlaybackPositionService } from '@iptvnator/services';
 import type { PlayerContentInfo } from '@iptvnator/shared/interfaces';
 
+interface LiveOrigin {
+    playlistId: string;
+    itemId: number;
+}
+
 interface PipOrigin {
     url?: unknown;
     contentInfo?: PlayerContentInfo | null;
+    live?: LiveOrigin | null;
 }
 
 /** Handled once per app, whichever copy of this module subscribed first. */
@@ -24,6 +30,9 @@ let pendingEpisode: {
         episodeNumber: number;
     };
 } | null = null;
+
+/** The live channel playing last: its stream, id and page address. */
+let livePage: (LiveOrigin & { streamUrl: string; url: string }) | null = null;
 
 /** A film is keyed by itself, an episode by its series. */
 function pageKey(info: PlayerContentInfo): string {
@@ -66,6 +75,31 @@ export class PipReturnService {
         return filmPage.key === pageKey(info) ? filmPage.url : null;
     }
 
+    /** The channel page notes the channel it plays and its address. */
+    noteLiveChannel(
+        playlistId: string,
+        itemId: number,
+        streamUrl: string,
+        url: string
+    ): void {
+        livePage = { playlistId, itemId, streamUrl, url };
+    }
+
+    /**
+     * The last channel the channel page started, with its page. Live plays
+     * one channel at a time and the player rewrites the stream address
+     * (format), so the last noted channel is the one playing.
+     */
+    liveOrigin(): { url: string; live: LiveOrigin } | null {
+        if (!livePage) {
+            return null;
+        }
+        return {
+            url: livePage.url,
+            live: { playlistId: livePage.playlistId, itemId: livePage.itemId },
+        };
+    }
+
     /** A series page notes its address while it is open. */
     noteSeriesPage(playlistId: string, seriesId: number, url: string): void {
         filmPage = { key: `${playlistId}:series:${seriesId}`, url };
@@ -98,6 +132,18 @@ export class PipReturnService {
         const origin = (event.origin ?? null) as PipOrigin | null;
         const url = typeof origin?.url === 'string' ? origin.url : null;
         if (!url) {
+            return;
+        }
+        // A live channel: no position to keep; the channel page opens the
+        // channel itself when it finds it in the navigation state.
+        const live = origin?.live;
+        if (live && live.itemId > 0) {
+            await this.router.navigateByUrl(url, {
+                state: {
+                    openXtreamLiveItemId: live.itemId,
+                    openXtreamLivePlaylistId: live.playlistId,
+                },
+            });
             return;
         }
         const info = origin?.contentInfo ?? null;
