@@ -806,6 +806,8 @@ export interface ElectronBridgeApi {
      * manager has acted.
      */
     toggleFullScreenWindow: () => Promise<ElectronBridgeWindowState>;
+    /** Small always-on-top player window (true) / normal window (false). */
+    setWindowFloating?: (enable: boolean) => Promise<boolean>;
     closeWindow: () => Promise<void>;
     /** Opens the fixed native application menu for frameless desktop windows. */
     showApplicationMenu?: () => Promise<void>;

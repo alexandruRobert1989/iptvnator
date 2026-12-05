@@ -8,6 +8,7 @@ import {
     inject,
     input,
     output,
+    signal,
     untracked,
 } from '@angular/core';
 import { MatButtonModule } from '@angular/material/button';
@@ -97,7 +98,21 @@ export class PlayerControlsComponent implements OnDestroy {
     private readonly visibility = new ControlsVisibility(() => this.canHide());
     private readonly fullscreen = new ControlsFullscreen(
         () => this.fullscreenTarget() ?? this.playerSurface(),
-        () => this.reveal()
+        () => {
+            this.reveal();
+            // Leaving the full-window video (Esc) also ends floating mode.
+            if (this.isFloating() && !document.fullscreenElement) {
+                void this.stopFloating();
+            }
+        }
+    );
+    /** True while the window floats small above every other app. */
+    readonly isFloating = signal(false);
+    readonly canFloat = computed(
+        () =>
+            typeof window !== 'undefined' &&
+            typeof window.electron?.setWindowFloating === 'function' &&
+            this.capabilities().fullscreen
     );
     private readonly volume = new ControlsVolume({
         apply: (value) => this.controller().commands.setVolume(value),
@@ -329,6 +344,7 @@ export class PlayerControlsComponent implements OnDestroy {
         this.feedback.dispose();
         this.visibility.dispose();
         this.fullscreen.dispose();
+        void this.stopFloating();
         this.volume.dispose();
         this.surface.dispose();
         this.streamStats.dispose();
@@ -402,6 +418,38 @@ export class PlayerControlsComponent implements OnDestroy {
             this.controller().commands.togglePictureInPicture();
         }
     }
+    async toggleFloating(): Promise<void> {
+        this.reveal();
+        if (this.isFloating()) {
+            await this.stopFloating();
+            return;
+        }
+        const setFloating = window.electron?.setWindowFloating;
+        if (!setFloating || !this.canFullscreen()) {
+            return;
+        }
+        await setFloating(true);
+        this.isFloating.set(true);
+        if (!this.isFullscreen()) {
+            await this.fullscreen.toggle();
+        }
+    }
+
+    private async stopFloating(): Promise<void> {
+        if (!this.isFloating()) {
+            return;
+        }
+        this.isFloating.set(false);
+        if (typeof document !== 'undefined' && document.fullscreenElement) {
+            try {
+                await document.exitFullscreen();
+            } catch {
+                // already left
+            }
+        }
+        await window.electron?.setWindowFloating?.(false);
+    }
+
     async toggleFullscreen(): Promise<void> {
         this.reveal();
         if (!this.canFullscreen()) {

@@ -140,6 +140,8 @@ export const WINDOW_TOGGLE_MAXIMIZE = 'WINDOW:TOGGLE_MAXIMIZE';
 // launch on Windows/Linux, where the title bar is hidden and the custom
 // window controls hide themselves while fullscreen.
 export const WINDOW_TOGGLE_FULLSCREEN = 'WINDOW:TOGGLE_FULLSCREEN';
+/** Small always-on-top window for the player (true) / back to normal (false). */
+export const WINDOW_SET_FLOATING = 'WINDOW:SET_FLOATING';
 export const WINDOW_CLOSE = 'WINDOW:CLOSE';
 export const WINDOW_GET_STATE = 'WINDOW:GET_STATE';
 export const WINDOW_STATE_CHANGED = 'WINDOW:STATE_CHANGED';

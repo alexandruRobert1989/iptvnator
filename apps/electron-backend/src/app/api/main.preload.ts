@@ -470,6 +470,8 @@ const electronApi: ElectronBridgeApi = {
     minimizeWindow: () => ipcRenderer.invoke(WINDOW_MINIMIZE),
     toggleMaximizeWindow: () => ipcRenderer.invoke(WINDOW_TOGGLE_MAXIMIZE),
     toggleFullScreenWindow: () => ipcRenderer.invoke(WINDOW_TOGGLE_FULLSCREEN),
+    setWindowFloating: (enable: boolean): Promise<boolean> =>
+        ipcRenderer.invoke('WINDOW:SET_FLOATING', enable === true),
     closeWindow: () => ipcRenderer.invoke(WINDOW_CLOSE),
     // Zoom shortcuts: same frame-bound webFrame route as the restore below;
     // synchronous, no IPC — persistence reads the level back in main.

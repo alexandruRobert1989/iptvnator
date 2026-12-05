@@ -9,6 +9,18 @@
     </div>
 }
 
+@if (isFloating()) {
+    <!-- The floating window has no title bar: this strip moves it. -->
+    <div
+        class="player-controls__float-drag"
+        [class.player-controls__float-drag--visible]="controlsAreVisible()"
+        data-test-id="player-controls-float-drag"
+        aria-hidden="true"
+    >
+        <mat-icon>drag_indicator</mat-icon>
+    </div>
+}
+
 @if (showTopScrim()) {
     <div
         class="player-controls__top-scrim"
@@ -544,6 +556,35 @@
                             state().pictureInPictureActive
                                 ? 'picture_in_picture_alt'
                                 : 'picture_in_picture'
+                        }}</mat-icon>
+                    </button>
+                }
+
+                @if (canFloat()) {
+                    <button
+                        mat-icon-button
+                        type="button"
+                        class="player-controls__button"
+                        data-test-id="player-controls-floating"
+                        [disabled]="!canFullscreen()"
+                        (click)="toggleFloating()"
+                        [attr.aria-pressed]="isFloating()"
+                        [attr.aria-label]="
+                            (isFloating()
+                                ? 'EMBEDDED_MPV.PLAYER.EXIT_FLOATING'
+                                : 'EMBEDDED_MPV.PLAYER.ENTER_FLOATING'
+                            ) | translate
+                        "
+                        [matTooltip]="
+                            (isFloating()
+                                ? 'EMBEDDED_MPV.PLAYER.EXIT_FLOATING'
+                                : 'EMBEDDED_MPV.PLAYER.ENTER_FLOATING'
+                            ) | translate
+                        "
+                        matTooltipPosition="above"
+                    >
+                        <mat-icon>{{
+                            isFloating() ? 'close_fullscreen' : 'branding_watermark'
                         }}</mat-icon>
                     </button>
                 }

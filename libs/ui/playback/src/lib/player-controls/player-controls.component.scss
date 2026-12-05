@@ -845,3 +845,31 @@
         font-size: 20px;
     }
 }
+
+// Floating window: a strip across the top that drags the window (it has no
+// title bar). Shown faintly, clearer on hover.
+.player-controls__float-drag {
+    position: absolute;
+    inset: 0 0 auto 0;
+    height: 36px;
+    z-index: 5;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    -webkit-app-region: drag;
+    app-region: drag;
+    cursor: grab;
+    color: rgba(255, 255, 255, 0.55);
+    // A drag region gets no hover events, so the handle follows the
+    // controls: shown while the mouse moves over the video, hidden after.
+    opacity: 0;
+    transition: opacity 160ms ease;
+
+    &--visible {
+        opacity: 1;
+    }
+
+    mat-icon {
+        transform: rotate(90deg);
+    }
+}

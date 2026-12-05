@@ -813,6 +813,8 @@
             "AUDIO_TRACKS": "Pistes audio",
             "SOUND_OUTPUT": "Sortie audio",
             "SOUND_OUTPUT_AUTO": "Sortie du système",
+            "ENTER_FLOATING": "Fenêtre flottante",
+            "EXIT_FLOATING": "Revenir à la fenêtre normale",
             "SUBTITLES": "Sous-titres",
             "SUBTITLES_OFF": "Désactivés",
             "SUBTITLES_ON": "Activés",

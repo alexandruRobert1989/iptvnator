@@ -5,12 +5,13 @@
  * coupling to the static main-window reference.
  */
 
-import { BrowserWindow, ipcMain } from 'electron';
+import { BrowserWindow, ipcMain, screen } from 'electron';
 import {
     WINDOW_CLOSE,
     WINDOW_GET_STATE,
     WINDOW_GET_ZOOM_LEVEL,
     WINDOW_MINIMIZE,
+    WINDOW_SET_FLOATING,
     WINDOW_ZOOM_LEVEL_APPLIED,
     WINDOW_TOGGLE_FULLSCREEN,
     WINDOW_TOGGLE_MAXIMIZE,
@@ -93,6 +94,66 @@ ipcMain.handle(WINDOW_TOGGLE_FULLSCREEN, (event): WindowState => {
         isMaximized: win.isMaximized(),
         isFullScreen: toggleFullScreen(win),
     };
+});
+
+// Floating player: a small window kept above every other app, in the
+// bottom-right corner of its screen. The window's own bounds, minimum size
+// and full-screen ability are saved and given back when it stops floating.
+interface FloatingSaved {
+    bounds: Electron.Rectangle;
+    minimumSize: number[];
+}
+const floatingWindows = new WeakMap<Electron.BrowserWindow, FloatingSaved>();
+const FLOATING_WIDTH = 480;
+const FLOATING_HEIGHT = 270;
+const FLOATING_MARGIN = 24;
+
+ipcMain.handle(WINDOW_SET_FLOATING, (event, enable: unknown): boolean => {
+    const win = getSenderWindow(event);
+    if (!win) {
+        return false;
+    }
+
+    if (enable === true) {
+        if (!floatingWindows.has(win)) {
+            floatingWindows.set(win, {
+                bounds: win.getBounds(),
+                minimumSize: win.getMinimumSize(),
+            });
+        }
+        // Element full screen then fills this window instead of the screen.
+        win.setFullScreenable(false);
+        win.setMinimumSize(240, 135);
+        win.setAlwaysOnTop(true, 'floating');
+        // No close / minimize / zoom buttons over the small video (macOS).
+        if (process.platform === 'darwin') {
+            win.setWindowButtonVisibility(false);
+        }
+        win.setVisibleOnAllWorkspaces(true, { visibleOnFullScreen: true });
+        const { workArea } = screen.getDisplayMatching(win.getBounds());
+        win.setBounds({
+            x: workArea.x + workArea.width - FLOATING_WIDTH - FLOATING_MARGIN,
+            y: workArea.y + workArea.height - FLOATING_HEIGHT - FLOATING_MARGIN,
+            width: FLOATING_WIDTH,
+            height: FLOATING_HEIGHT,
+        });
+        return true;
+    }
+
+    const saved = floatingWindows.get(win);
+    floatingWindows.delete(win);
+    win.setAlwaysOnTop(false);
+    if (process.platform === 'darwin') {
+        win.setWindowButtonVisibility(true);
+    }
+    win.setVisibleOnAllWorkspaces(false);
+    win.setFullScreenable(true);
+    if (saved) {
+        const [minWidth = 0, minHeight = 0] = saved.minimumSize;
+        win.setMinimumSize(minWidth, minHeight);
+        win.setBounds(saved.bounds);
+    }
+    return false;
 });
 
 // win.close() (instead of app.quit()) so the window's 'close' handler still
