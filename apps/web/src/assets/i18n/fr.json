@@ -1495,6 +1495,10 @@
             "NO_SEARCH_RESULTS": "Aucun résultat. Essayez de modifier votre recherche."
         },
         "SEARCH_VIEW": {
+            "CHECK_TRACKS_AGAIN": "Vérifier à nouveau",
+            "CHECK_ALL_TRACKS": "Vérifier toutes les pistes",
+            "CHECKING_ALL_TRACKS": "Vérification {{done}} sur {{total}}…",
+            "CHECK_ALL_STOP": "Arrêter",
             "CHECK_TRACKS": "Vérifier les pistes",
             "CHECKING_TRACKS": "Vérification des pistes…",
             "TRACKS_AUDIO": "Audio : {{languages}}",

@@ -1495,6 +1495,10 @@
             "NO_SEARCH_RESULTS": "Nothing found, try to change your search request."
         },
         "SEARCH_VIEW": {
+            "CHECK_TRACKS_AGAIN": "Check again",
+            "CHECK_ALL_TRACKS": "Check all tracks",
+            "CHECKING_ALL_TRACKS": "Checking {{done}} of {{total}}…",
+            "CHECK_ALL_STOP": "Stop",
             "CHECK_TRACKS": "Check tracks",
             "CHECKING_TRACKS": "Checking tracks…",
             "TRACKS_AUDIO": "Audio: {{languages}}",

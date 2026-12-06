@@ -10,6 +10,7 @@ import {
     signal,
     untracked,
 } from '@angular/core';
+import { NgTemplateOutlet } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { MatCheckboxModule } from '@angular/material/checkbox';
 import { MatIcon } from '@angular/material/icon';
@@ -73,7 +74,65 @@ export function trackLanguageName(code: string, locale: string): string {
 }
 
 /** A track check's state for one result. */
-type TrackCheck = { state: 'checking' } | { state: 'done'; label: string };
+type TrackCheck =
+    | { state: 'checking' }
+    | { state: 'done'; ok: true; result: Pick<StreamTracksResult, 'audio' | 'subtitles'> }
+    | { state: 'done'; ok: false; reason: string };
+
+/**
+ * Successful checks, remembered on this computer (a copy's file almost never
+ * changes): `playlistId:xtreamId` → its tracks and when they were read.
+ * Failures are not kept — a slow panel is usually slow only for a while.
+ */
+const TRACK_CHECKS_STORAGE_KEY = 'iptvnator.trackChecks.v1';
+const TRACK_CHECKS_KEPT = 3000;
+
+interface StoredTrackCheck extends Pick<StreamTracksResult, 'audio' | 'subtitles'> {
+    at: number;
+}
+
+export function readStoredTrackChecks(storage: Pick<Storage, 'getItem'> | undefined): Record<string, TrackCheck> {
+    try {
+        const raw = storage?.getItem(TRACK_CHECKS_STORAGE_KEY);
+        const stored = raw ? (JSON.parse(raw) as Record<string, StoredTrackCheck>) : {};
+        const checks: Record<string, TrackCheck> = {};
+        for (const [key, value] of Object.entries(stored)) {
+            if (Array.isArray(value?.audio) && Array.isArray(value?.subtitles)) {
+                checks[key] = { state: 'done', ok: true, result: { audio: value.audio, subtitles: value.subtitles } };
+            }
+        }
+        return checks;
+    } catch {
+        return {};
+    }
+}
+
+/** Remembers one successful check; the oldest go past TRACK_CHECKS_KEPT. */
+export function storeTrackCheck(
+    storage: Pick<Storage, 'getItem' | 'setItem'> | undefined,
+    key: string,
+    result: Pick<StreamTracksResult, 'audio' | 'subtitles'>,
+    now = Date.now()
+): void {
+    if (!storage) {
+        return;
+    }
+    try {
+        const raw = storage.getItem(TRACK_CHECKS_STORAGE_KEY);
+        const stored: Record<string, StoredTrackCheck> = raw ? JSON.parse(raw) : {};
+        stored[key] = { audio: result.audio, subtitles: result.subtitles, at: now };
+        const kept = Object.entries(stored)
+            .sort((a, b) => (b[1].at ?? 0) - (a[1].at ?? 0))
+            .slice(0, TRACK_CHECKS_KEPT);
+        const trimmed: Record<string, StoredTrackCheck> = {};
+        for (const [k, v] of kept) {
+            trimmed[k] = v;
+        }
+        storage.setItem(TRACK_CHECKS_STORAGE_KEY, JSON.stringify(trimmed));
+    } catch {
+        // Storage full or unavailable: the check is still shown, just not remembered.
+    }
+}
 
 interface GlobalSearchResultGroup {
     playlistId: string;
@@ -119,6 +178,7 @@ function groupResultsByPlaylistId(
         MatCheckboxModule,
         MatIcon,
         MatProgressSpinner,
+        NgTemplateOutlet,
         SearchLayoutComponent,
         TranslatePipe,
     ],
@@ -141,9 +201,60 @@ export class SearchResultsComponent implements AfterViewInit {
         return this.injector.get(TranslateService);
     }
     /** « Check tracks » results, per result id. */
-    readonly trackChecks = signal<Record<string, TrackCheck>>({});
+    readonly trackChecks = signal<Record<string, TrackCheck>>(
+        readStoredTrackChecks(typeof localStorage === 'undefined' ? undefined : localStorage)
+    );
     /** The tracks can be read only in the desktop app (ffprobe in the main process). */
     readonly canCheckTracks = !!window.electron?.probeStreamTracks;
+    /** « Check all tracks »: how far it has got, null when it is not running. */
+    readonly checkAllProgress = signal<{ done: number; total: number } | null>(null);
+    private checkAllStopped = false;
+
+    /** The films of the results that « Check all tracks » would check. */
+    private checkAllTargets(): XtreamSearchResultItem[] {
+        const seen = new Set<string>();
+        return this.xtreamStore.searchResults().filter((item) => {
+            const key = this.trackKey(item);
+            if (!this.tracksCheckable(item) || seen.has(key)) {
+                return false;
+            }
+            seen.add(key);
+            const check = this.trackChecks()[key];
+            return !(check?.state === 'done' && check.ok);
+        });
+    }
+
+    /** True when the results hold a film that can still be checked. */
+    readonly checkAllAvailable = computed(
+        () => this.canCheckTracks && (this.trackChecks(), this.checkAllTargets().length > 0)
+    );
+
+    /**
+     * Checks every film of the results not checked yet (or whose check
+     * failed), ONE AT A TIME: most accounts allow one or two connections,
+     * so parallel checks would fail and could stop a stream being watched.
+     */
+    async checkAllTracks(): Promise<void> {
+        if (this.checkAllProgress()) {
+            return;
+        }
+        const targets = this.checkAllTargets();
+        this.checkAllStopped = false;
+        this.checkAllProgress.set({ done: 0, total: targets.length });
+        for (const [index, item] of targets.entries()) {
+            if (this.checkAllStopped) {
+                break;
+            }
+            await this.checkTracks(item);
+            this.checkAllProgress.set({ done: index + 1, total: targets.length });
+        }
+        this.checkAllProgress.set(null);
+    }
+
+    /** Stops after the film being checked. */
+    stopCheckAll(): void {
+        this.checkAllStopped = true;
+    }
     private readonly logger = createLogger('XtreamSearchResults');
     readonly routeSearchTerm = queryParamSignal(
         this.activatedRoute,
@@ -650,9 +761,11 @@ export class SearchResultsComponent implements AfterViewInit {
         if (!check) {
             return this.translate.instant('PORTALS.SEARCH_VIEW.CHECK_TRACKS');
         }
-        return check.state === 'checking'
-            ? this.translate.instant('PORTALS.SEARCH_VIEW.CHECKING_TRACKS')
-            : '';
+        return this.translate.instant(
+            check.state === 'checking'
+                ? 'PORTALS.SEARCH_VIEW.CHECKING_TRACKS'
+                : 'PORTALS.SEARCH_VIEW.CHECK_TRACKS_AGAIN'
+        );
     }
 
     /** The line under the title: the category, then what the check found. */
@@ -662,7 +775,10 @@ export class SearchResultsComponent implements AfterViewInit {
         if (check?.state !== 'done') {
             return category;
         }
-        return category ? `${category} · ${check.label}` : check.label;
+        const label = check.ok
+            ? this.tracksLabel(check.result)
+            : this.translate.instant(check.reason);
+        return category ? `${category} · ${label}` : label;
     }
 
     /**
@@ -678,7 +794,7 @@ export class SearchResultsComponent implements AfterViewInit {
         }
         const set = (check: TrackCheck) => this.trackChecks.update((all) => ({ ...all, [key]: check }));
         const failed = (reason = 'PORTALS.SEARCH_VIEW.TRACKS_FAILED') =>
-            set({ state: 'done', label: this.translate.instant(reason) });
+            set({ state: 'done', ok: false, reason });
         set({ state: 'checking' });
         try {
             const resolved = await this.vodSources.resolve({
@@ -709,7 +825,9 @@ export class SearchResultsComponent implements AfterViewInit {
                 );
                 return;
             }
-            set({ state: 'done', label: this.tracksLabel(result) });
+            const tracks = { audio: result.audio, subtitles: result.subtitles };
+            set({ state: 'done', ok: true, result: tracks });
+            storeTrackCheck(typeof localStorage === 'undefined' ? undefined : localStorage, key, tracks);
         } catch (error) {
             this.logger.warn('Reading the tracks failed:', error);
             failed();
@@ -717,7 +835,7 @@ export class SearchResultsComponent implements AfterViewInit {
     }
 
     /** « Audio: Portuguese · Subtitles: English, French ». */
-    tracksLabel(result: StreamTracksResult): string {
+    tracksLabel(result: Pick<StreamTracksResult, 'audio' | 'subtitles'>): string {
         const tr = (key: string, params?: object) => this.translate.instant(key, params);
         const locale = this.translate.currentLang || 'en';
         const none = tr('PORTALS.SEARCH_VIEW.TRACKS_NONE');

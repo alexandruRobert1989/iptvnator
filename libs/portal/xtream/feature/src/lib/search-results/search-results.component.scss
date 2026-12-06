@@ -128,3 +128,21 @@
     color: var(--mat-sys-on-surface-variant);
     font-size: 0.85rem;
 }
+
+.check-all-button {
+    border: 0;
+    background: none;
+    color: var(--mat-sys-primary, #8ab4f8);
+    font: inherit;
+    cursor: pointer;
+    padding: 0 4px;
+
+    &:hover {
+        text-decoration: underline;
+    }
+}
+
+.check-all-progress {
+    opacity: 0.8;
+    font-variant-numeric: tabular-nums;
+}

@@ -1,3 +1,20 @@
+<ng-template #checkAllButton>
+    @if (checkAllProgress(); as progress) {
+        <span class="check-all-progress">
+            {{
+                'PORTALS.SEARCH_VIEW.CHECKING_ALL_TRACKS'
+                    | translate: { done: progress.done, total: progress.total }
+            }}
+        </span>
+        <button type="button" class="check-all-button" (click)="stopCheckAll()">
+            {{ 'PORTALS.SEARCH_VIEW.CHECK_ALL_STOP' | translate }}
+        </button>
+    } @else if (checkAllAvailable()) {
+        <button type="button" class="check-all-button" (click)="checkAllTracks()">
+            {{ 'PORTALS.SEARCH_VIEW.CHECK_ALL_TRACKS' | translate }}
+        </button>
+    }
+</ng-template>
 <!-- Poster results: the next chunk is asked for two rows (~303 px each) ahead. -->
 <app-search-layout
     [nearEndThresholdPx]="640"
@@ -39,6 +56,7 @@
             >
                 {{ 'PORTALS.SEARCH_VIEW.VISIBLE_CATEGORIES_ONLY' | translate }}
             </mat-checkbox>
+            <ng-container [ngTemplateOutlet]="checkAllButton" />
         }
     </ng-container>
 
@@ -86,6 +104,7 @@
                                     | translate
                             }}
                         </mat-checkbox>
+                        <ng-container [ngTemplateOutlet]="checkAllButton" />
                     </div>
                 </div>
             </div>
@@ -136,7 +155,10 @@
                                         [title]="item.title"
                         [statusLabel]="resultLabel(item)"
                         [actionLabel]="trackActionLabel(item)"
-                        [actionDisabled]="trackChecks()[trackKey(item)]?.state === 'checking'"
+                        [actionDisabled]="
+                            trackChecks()[trackKey(item)]?.state === 'checking' ||
+                            !!checkAllProgress()
+                        "
                         (action)="checkTracks(item)"
                                         [type]="getDisplayType(item)"
                                         [showPlaceholder]="true"
@@ -157,7 +179,10 @@
                             [title]="item.title"
                         [statusLabel]="resultLabel(item)"
                         [actionLabel]="trackActionLabel(item)"
-                        [actionDisabled]="trackChecks()[trackKey(item)]?.state === 'checking'"
+                        [actionDisabled]="
+                            trackChecks()[trackKey(item)]?.state === 'checking' ||
+                            !!checkAllProgress()
+                        "
                         (action)="checkTracks(item)"
                             [type]="getDisplayType(item)"
                             [showPlaceholder]="true"
@@ -187,7 +212,10 @@
                         [title]="item.title"
                         [statusLabel]="resultLabel(item)"
                         [actionLabel]="trackActionLabel(item)"
-                        [actionDisabled]="trackChecks()[trackKey(item)]?.state === 'checking'"
+                        [actionDisabled]="
+                            trackChecks()[trackKey(item)]?.state === 'checking' ||
+                            !!checkAllProgress()
+                        "
                         (action)="checkTracks(item)"
                         [type]="item.type"
                         [showPlaceholder]="true"
