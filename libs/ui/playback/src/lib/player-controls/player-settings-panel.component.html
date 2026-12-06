@@ -148,6 +148,16 @@
                             (click)="selection().subtitleTrack(track.id)"
                         >
                             <span>{{ track.label }}</span>
+                            @if (track.savedId) {
+                                <mat-icon
+                                    class="player-settings__saved-icon"
+                                    [matTooltip]="
+                                        'EMBEDDED_MPV.PLAYER.SAVED_SUBTITLE'
+                                            | translate
+                                    "
+                                    >bookmark</mat-icon
+                                >
+                            }
                             @if (track.selected) {
                                 <mat-icon>check</mat-icon>
                             }
@@ -168,6 +178,61 @@
                     }}</span>
                     <mat-icon>upload_file</mat-icon>
                 </button>
+            }
+
+            @if (
+                capabilities().savedSubtitles &&
+                (state().savedSubtitles?.length ?? 0) > 0
+            ) {
+                <div
+                    class="player-settings__subsection"
+                    data-test-id="player-controls-saved-subtitles"
+                >
+                    <h4
+                        class="player-settings__subheading"
+                        [id]="headingId('saved-subtitles')"
+                    >
+                        {{ 'EMBEDDED_MPV.PLAYER.SAVED_SUBTITLES' | translate }}
+                    </h4>
+                    <p class="player-settings__hint">
+                        {{
+                            'EMBEDDED_MPV.PLAYER.SAVED_SUBTITLES_HINT'
+                                | translate
+                        }}
+                    </p>
+                    <ul
+                        class="player-settings__saved-list"
+                        [attr.aria-labelledby]="headingId('saved-subtitles')"
+                    >
+                        @for (
+                            saved of state().savedSubtitles ?? [];
+                            track saved.id
+                        ) {
+                            <li class="player-settings__saved-item">
+                                <span class="player-settings__saved-name">{{
+                                    saved.name
+                                }}</span>
+                                <button
+                                    mat-icon-button
+                                    type="button"
+                                    (click)="
+                                        subtitleSettings().removeSaved(saved.id)
+                                    "
+                                    [attr.aria-label]="
+                                        'EMBEDDED_MPV.PLAYER.REMOVE_SAVED_SUBTITLE'
+                                            | translate: { name: saved.name }
+                                    "
+                                    [matTooltip]="
+                                        'EMBEDDED_MPV.PLAYER.REMOVE_SAVED_SUBTITLE'
+                                            | translate: { name: saved.name }
+                                    "
+                                >
+                                    <mat-icon>delete</mat-icon>
+                                </button>
+                            </li>
+                        }
+                    </ul>
+                </div>
             }
 
             @if (capabilities().subtitleDelay) {
@@ -391,6 +456,16 @@
                                     "
                                 >
                                     <span>{{ track.label }}</span>
+                                    @if (track.savedId) {
+                                        <mat-icon
+                                            class="player-settings__saved-icon"
+                                            [matTooltip]="
+                                                'EMBEDDED_MPV.PLAYER.SAVED_SUBTITLE'
+                                                    | translate
+                                            "
+                                            >bookmark</mat-icon
+                                        >
+                                    }
                                     @if (track.selected) {
                                         <mat-icon>check</mat-icon>
                                     }

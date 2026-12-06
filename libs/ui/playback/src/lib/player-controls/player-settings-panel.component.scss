@@ -335,6 +335,36 @@
     padding: 0 4px;
 }
 
+// A subtitle kept for this video: a small mark after its name.
+.player-settings__saved-icon {
+    margin-left: auto;
+    width: 16px;
+    height: 16px;
+    font-size: 16px;
+    opacity: 0.7;
+}
+
+.player-settings__saved-list {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+}
+
+.player-settings__saved-item {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+    padding-left: 12px;
+}
+
+.player-settings__saved-name {
+    flex: 1;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
 // One sentence under a subheading: same secondary ink, normal case.
 .player-settings__hint {
     margin: 0;

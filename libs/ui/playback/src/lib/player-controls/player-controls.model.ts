@@ -22,6 +22,8 @@ export interface PlayerControlsCapabilities {
     subtitleStyle: boolean;
     /** A second subtitle shown with the first, its file, position and size. */
     secondarySubtitles?: boolean;
+    /** Loaded subtitle files are kept per video and can be removed. */
+    savedSubtitles?: boolean;
     /** Manifest-driven: true only when the source exposes >1 video rendition. */
     qualityLevels: boolean;
     playbackSpeed: boolean;
@@ -48,6 +50,14 @@ export interface PlayerTrack {
     id: number;
     label: string; // adapter pre-computes the display label
     selected: boolean;
+    /** Subtitle tracks only: a file the app keeps for this video. */
+    savedId?: string;
+}
+
+/** A subtitle file kept for the playing video. */
+export interface PlayerSavedSubtitle {
+    id: string;
+    name: string;
 }
 
 /** One sound output the engine can play to ("auto" = the system output). */
@@ -140,6 +150,8 @@ export interface PlayerControlsState {
     subtitleStyle: PlayerSubtitleStyle;
     /** Absent when the engine cannot show a second subtitle. */
     secondarySubtitle?: PlayerSecondarySubtitleState;
+    /** Subtitle files kept for this video; absent when the engine cannot. */
+    savedSubtitles?: PlayerSavedSubtitle[];
     /**
      * Per-level quality options ("1080p", …). A level reports `selected` only
      * while a manual selection is active; with ABR on, none is selected.
@@ -177,6 +189,8 @@ export interface PlayerControlsCommands {
     /** Opens the subtitle file picker; shows the file as the second one. */
     addSecondarySubtitleFile?(): void;
     setSecondarySubtitleLayout?(layout: SecondarySubtitleLayout): void;
+    /** Forgets a subtitle kept for this video and deletes the app's copy. */
+    removeSavedSubtitle?(savedId: string): void;
     setQualityLevel(id: number): void; // AUTO_QUALITY_LEVEL_ID (-1) = auto
     setPlaybackSpeed(speed: number): void;
     setAspectRatio(value: string): void;

@@ -1494,6 +1494,11 @@ export interface ElectronBridgeApi {
         sessionId: string,
         filePath: string
     ) => Promise<EmbeddedMpvSession | null>;
+    /** Forgets a subtitle saved for the playing video and deletes its copy. */
+    removeEmbeddedMpvSavedSubtitle?: (
+        sessionId: string,
+        savedId: string
+    ) => Promise<EmbeddedMpvSession | null>;
     setEmbeddedMpvSecondarySubtitleLayout?: (
         sessionId: string,
         layout: SecondarySubtitleLayout

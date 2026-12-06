@@ -35,6 +35,7 @@ function createFakeController() {
         setSecondarySubtitleTrack: jest.fn(),
         addSecondarySubtitleFile: jest.fn(),
         setSecondarySubtitleLayout: jest.fn(),
+        removeSavedSubtitle: jest.fn(),
         setQualityLevel: jest.fn(),
         setPlaybackSpeed: jest.fn(),
         setAspectRatio: jest.fn(),
@@ -109,6 +110,8 @@ describe('PlayerControlsComponent second subtitle', () => {
                     SECONDARY_SUBTITLE_DOWN: 'Move the second subtitle down',
                     SECONDARY_SUBTITLE_POSITION_RESET:
                         'Put it back just above the first one',
+                    SAVED_SUBTITLES: 'Saved for this video',
+                    REMOVE_SAVED_SUBTITLE: 'Remove {{name}}',
                 },
             },
         });
@@ -210,5 +213,35 @@ describe('PlayerControlsComponent second subtitle', () => {
             sizePercent: 150,
         });
         expect(fake.commands.setSubtitleStyle).not.toHaveBeenCalled();
+    });
+
+    it('lists the files saved for this video and removes one', () => {
+        const saved = () =>
+            query('[data-test-id="player-controls-saved-subtitles"]');
+        show(2);
+        expect(saved()).toBeNull();
+
+        fake.capabilities.update((c) => ({ ...c, savedSubtitles: true }));
+        fake.state.update((state) => ({
+            ...state,
+            subtitleTracks: [
+                TRACKS[0],
+                { ...TRACKS[1], savedId: 'fr-1' },
+            ],
+            savedSubtitles: [{ id: 'fr-1', name: 'Film.fr.srt' }],
+        }));
+        fixture.detectChanges();
+
+        expect(saved()?.textContent).toContain('Film.fr.srt');
+        // The saved track carries its mark in the track list.
+        expect(
+            query('[data-group="subtitles"] .player-settings__saved-icon')
+        ).not.toBeNull();
+        saved()
+            ?.querySelector<HTMLButtonElement>(
+                'button[aria-label="Remove Film.fr.srt"]'
+            )
+            ?.click();
+        expect(fake.commands.removeSavedSubtitle).toHaveBeenCalledWith('fr-1');
     });
 });

@@ -167,6 +167,15 @@ export class EmbeddedMpvCommandRunner {
         return updated !== null;
     }
 
+    async removeSavedSubtitle(savedId: string): Promise<void> {
+        const id = this.ctx.sessionId();
+        const remove = this.bridge()?.removeEmbeddedMpvSavedSubtitle;
+        if (!id || !remove) {
+            return;
+        }
+        await this.run(id, () => remove(id, savedId));
+    }
+
     async setSecondarySubtitleLayout(
         layout: SecondarySubtitleLayout
     ): Promise<void> {

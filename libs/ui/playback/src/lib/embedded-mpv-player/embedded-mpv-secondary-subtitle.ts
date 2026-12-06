@@ -75,6 +75,7 @@ export class EmbeddedMpvSecondarySubtitle {
                 label: label(track, index),
                 selected:
                     track.id === session?.selectedSecondarySubtitleTrackId,
+                ...(track.savedId ? { savedId: track.savedId } : {}),
             })),
             layout: this.layout(),
         };

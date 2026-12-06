@@ -370,6 +370,8 @@ export class EmbeddedMpvSessionController {
         this.commands.setSecondarySubtitleTrack(trackId);
     readonly addSecondarySubtitle = (): Promise<boolean> =>
         this.commands.addSecondarySubtitle();
+    readonly removeSavedSubtitle = (savedId: string): Promise<void> =>
+        this.commands.removeSavedSubtitle(savedId);
     readonly setSecondarySubtitleLayout = (
         layout: SecondarySubtitleLayout
     ): Promise<void> => this.commands.setSecondarySubtitleLayout(layout);

@@ -28,6 +28,8 @@ export interface EmbeddedMpvCapabilities {
      * position and size (frame-copy engine).
      */
     secondarySubtitles?: boolean;
+    /** Loaded subtitle files are kept per video (frame-copy engine). */
+    savedSubtitles?: boolean;
 }
 
 /**
@@ -94,7 +96,20 @@ export interface EmbeddedMpvAudioTrack {
     forced?: boolean;
 }
 
-export type EmbeddedMpvSubtitleTrack = EmbeddedMpvAudioTrack;
+export interface EmbeddedMpvSubtitleTrack extends EmbeddedMpvAudioTrack {
+    /** mpv `external-filename`: the file a loaded subtitle came from. */
+    externalPath?: string;
+    /** Set when the track is a subtitle saved for this video. */
+    savedId?: string;
+}
+
+/** A subtitle file the app keeps for one video. */
+export interface EmbeddedMpvSavedSubtitle {
+    id: string;
+    name: string;
+    /** The mpv track it is loaded as; null until it is. */
+    trackId: number | null;
+}
 
 /** One entry of mpv's `chapter-list`, in file order. */
 export interface EmbeddedMpvChapter {
@@ -174,6 +189,11 @@ export interface EmbeddedMpvSession {
     audioDevice?: string;
     subtitleTracks: EmbeddedMpvSubtitleTrack[];
     selectedSubtitleTrackId: number | null;
+    /**
+     * Subtitles saved for this video (frame-copy engine): kept by the app
+     * and loaded each time it is played.
+     */
+    savedSubtitles?: EmbeddedMpvSavedSubtitle[];
     /** mpv `secondary-sid`; absent from engines without a second subtitle. */
     selectedSecondarySubtitleTrackId?: number | null;
     playbackSpeed: number;

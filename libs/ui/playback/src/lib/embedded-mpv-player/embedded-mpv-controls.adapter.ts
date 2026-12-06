@@ -137,6 +137,7 @@ export class EmbeddedMpvControlsAdapter implements PlayerController {
             subtitleStyle: optionalCapabilities?.subtitleStyle ?? false,
             secondarySubtitles:
                 optionalCapabilities?.secondarySubtitles ?? false,
+            savedSubtitles: optionalCapabilities?.savedSubtitles ?? false,
             playbackSpeed: optionalCapabilities?.playbackSpeed ?? false,
             aspectRatio: optionalCapabilities?.aspectOverride ?? false,
             recording: optionalCapabilities?.recording ?? false,
@@ -210,8 +211,13 @@ export class EmbeddedMpvControlsAdapter implements PlayerController {
                     id: track.id,
                     label: this.subtitleLabel(track, index),
                     selected: track.selected,
+                    ...(track.savedId ? { savedId: track.savedId } : {}),
                 })
             ),
+            savedSubtitles: session?.savedSubtitles?.map(({ id, name }) => ({
+                id,
+                name,
+            })),
             subtitlesEnabled: (session?.selectedSubtitleTrackId ?? -1) >= 0,
             subtitleDelaySeconds: this.subtitleSettings.delaySeconds(),
             subtitleStyle: this.subtitleSettings.style(),
@@ -266,6 +272,8 @@ export class EmbeddedMpvControlsAdapter implements PlayerController {
         setSubtitleStyle: (style) => this.subtitleSettings.setStyle(style),
         setSecondarySubtitleTrack: (id) => this.secondarySubtitle.setTrack(id),
         addSecondarySubtitleFile: () => this.secondarySubtitle.addFile(),
+        removeSavedSubtitle: (savedId) =>
+            void this.controller.removeSavedSubtitle(savedId),
         setSecondarySubtitleLayout: (layout) =>
             this.secondarySubtitle.setLayout(layout),
         setQualityLevel: () => undefined,

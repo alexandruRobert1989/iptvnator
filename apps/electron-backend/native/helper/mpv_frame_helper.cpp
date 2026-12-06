@@ -51,6 +51,8 @@ struct TrackInfo {
     int64_t id = -1;
     std::string title;
     std::string language;
+    /* `external-filename`: the file a subtitle was loaded from. */
+    std::string externalPath;
     bool defaultTrack = false;
     bool forced = false;
 };
@@ -189,6 +191,9 @@ std::string tracksJson(const std::vector<TrackInfo>& tracks,
         writer.num("id", (double)track.id);
         if (!track.title.empty()) writer.str("title", track.title);
         if (!track.language.empty()) writer.str("language", track.language);
+        if (!track.externalPath.empty()) {
+            writer.str("externalPath", track.externalPath);
+        }
         writer.boolean("selected", track.id == selectedId);
         writer.boolean("defaultTrack", track.defaultTrack);
         writer.boolean("forced", track.forced);
@@ -407,6 +412,9 @@ void parseTrackNode(const mpv_node& trackNode, const char* wantedType,
         } else if (std::strcmp(key, "title") == 0 &&
                    value.format == MPV_FORMAT_STRING && value.u.string) {
             track.title = value.u.string;
+        } else if (std::strcmp(key, "external-filename") == 0 &&
+                   value.format == MPV_FORMAT_STRING && value.u.string) {
+            track.externalPath = value.u.string;
         } else if (std::strcmp(key, "lang") == 0 &&
                    value.format == MPV_FORMAT_STRING && value.u.string) {
             track.language = value.u.string;
@@ -952,6 +960,23 @@ void handleCommand(const Command& command) {
         const std::string path = command.get("path");
         if (!path.empty()) {
             addSecondarySubtitle(path);
+        }
+    } else if (command.name == "sub-add-saved") {
+        /* A saved subtitle: added unselected, under its own name, so the
+         * remembered choice decides what is shown. */
+        const std::string path = command.get("path");
+        const std::string title = command.get("title");
+        if (!path.empty()) {
+            const char* args[] = {"sub-add", path.c_str(), "auto",
+                                  title.empty() ? nullptr : title.c_str(),
+                                  nullptr};
+            mpv_command(g_state.mpv, args);
+        }
+    } else if (command.name == "sub-remove") {
+        const std::string id = command.get("id");
+        if (!id.empty()) {
+            const char* args[] = {"sub-remove", id.c_str(), nullptr};
+            mpv_command(g_state.mpv, args);
         }
     } else if (command.name == "secondary-sub-delay") {
         double delay =

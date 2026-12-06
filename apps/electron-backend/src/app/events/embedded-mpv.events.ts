@@ -21,6 +21,7 @@ import {
     EMBEDDED_MPV_SET_SECONDARY_SUBTITLE_TRACK,
     EMBEDDED_MPV_ADD_SECONDARY_SUBTITLE,
     EMBEDDED_MPV_SET_SECONDARY_SUBTITLE_LAYOUT,
+    EMBEDDED_MPV_REMOVE_SAVED_SUBTITLE,
     EMBEDDED_MPV_SET_VOLUME,
     SecondarySubtitleLayout,
     EmbeddedMpvSubtitleStyle,
@@ -220,6 +221,12 @@ handleEmbeddedMpv(
     EMBEDDED_MPV_SET_SECONDARY_SUBTITLE_LAYOUT,
     (sessionId: string, layout: SecondarySubtitleLayout) =>
         getService().setSecondarySubtitleLayout(sessionId, layout)
+);
+
+handleEmbeddedMpv(
+    EMBEDDED_MPV_REMOVE_SAVED_SUBTITLE,
+    (sessionId: string, savedId: string) =>
+        getService().removeSavedSubtitle(sessionId, savedId)
 );
 
 handleEmbeddedMpv(EMBEDDED_MPV_SELECT_SUBTITLE_FILE, () =>

@@ -62,6 +62,8 @@ import {
 } from './embedded-mpv-frame-copy-platform.util';
 import type { EmbeddedMpvFrameCopyRuntimeMode } from './embedded-mpv-frame-copy-runtime';
 import { normalizeEmbeddedMpvChapters } from './embedded-mpv-chapters.util';
+import { EmbeddedMpvSavedSubtitles } from './embedded-mpv-saved-subtitles';
+import { SavedSubtitleStore } from './saved-subtitles.store';
 import {
     EMBEDDED_MPV_EXPERIMENT_ENV,
     isEmbeddedMpvFeatureEnabled,
@@ -131,6 +133,8 @@ export interface NativeEmbeddedMpvAddon {
     setSubtitleStyle?(sessionId: string, style: EmbeddedMpvSubtitleStyle): void;
     setSecondarySubtitleTrack?(sessionId: string, trackId: number): void;
     addSecondarySubtitle?(sessionId: string, filePath: string): void;
+    addSavedSubtitle?(sessionId: string, filePath: string, title: string): void;
+    removeSubtitleTrack?(sessionId: string, trackId: number): void;
     setSecondarySubtitleLayout?(
         sessionId: string,
         layout: SecondarySubtitleLayout
@@ -199,6 +203,18 @@ export class EmbeddedMpvNativeService {
      */
     private linuxMpvExecutableProbeIsProvisional = false;
     private frameCopyAdapter: EmbeddedMpvFrameCopyAdapter | null = null;
+    private savedSubtitleStore: SavedSubtitleStore | null = null;
+    /** Subtitles kept per video (see embedded-mpv-saved-subtitles.ts). */
+    private readonly savedSubtitles = new EmbeddedMpvSavedSubtitles(
+        () => this.getSavedSubtitleStore(),
+        () => {
+            try {
+                return this.getAddon();
+            } catch {
+                return {};
+            }
+        }
+    );
     private sessionOptionsDirectory: string | null = null;
     /**
      * Reloads a dropped stream (see embedded-mpv-reconnect.ts). `publish`
@@ -389,6 +405,7 @@ export class EmbeddedMpvNativeService {
                 subtitleDelay: true,
                 subtitleStyle: true,
                 secondarySubtitles: true,
+                savedSubtitles: true,
             };
         }
         const addon = this.addon;
@@ -850,6 +867,7 @@ export class EmbeddedMpvNativeService {
         if (session) {
             session.externalSubtitlePath = null;
             session.restoreSubtitleAfterReconnect = false;
+            this.rememberSubtitle(session, 'primary', trackId);
         }
         return this.refreshSession(sessionId);
     }
@@ -869,10 +887,19 @@ export class EmbeddedMpvNativeService {
         if (!normalized || !existsSync(normalized)) {
             throw new Error('The selected subtitle file was not found.');
         }
-        addon.addSubtitle(sessionId, normalized);
         const session = this.sessions.get(sessionId);
+        const kept = session
+            ? this.keepSubtitle(session, normalized, 'primary')
+            : null;
+        if (kept && kept.trackId !== null) {
+            addon.setSubtitleTrack?.(sessionId, kept.trackId);
+        } else {
+            addon.addSubtitle(sessionId, kept?.path ?? normalized);
+        }
         if (session) {
-            session.externalSubtitlePath = normalized;
+            // A kept file comes back with every load on its own; the
+            // reconnect restore is for a file that could not be kept.
+            session.externalSubtitlePath = kept ? null : normalized;
         }
         return this.refreshSession(sessionId);
     }
@@ -921,10 +948,12 @@ export class EmbeddedMpvNativeService {
                 'Embedded MPV addon does not support a second subtitle.'
             );
         }
-        addon.setSecondarySubtitleTrack(
-            sessionId,
-            Number.isInteger(trackId) ? trackId : -1
-        );
+        const id = Number.isInteger(trackId) ? trackId : -1;
+        addon.setSecondarySubtitleTrack(sessionId, id);
+        const session = this.sessions.get(sessionId);
+        if (session) {
+            this.rememberSubtitle(session, 'secondary', id);
+        }
         return this.refreshSession(sessionId);
     }
 
@@ -943,8 +972,78 @@ export class EmbeddedMpvNativeService {
         if (!normalized || !existsSync(normalized)) {
             throw new Error('The selected subtitle file was not found.');
         }
-        addon.addSecondarySubtitle(sessionId, normalized);
+        const session = this.sessions.get(sessionId);
+        const kept = session
+            ? this.keepSubtitle(session, normalized, 'secondary')
+            : null;
+        if (kept && kept.trackId !== null) {
+            addon.setSecondarySubtitleTrack(sessionId, kept.trackId);
+        } else {
+            addon.addSecondarySubtitle(sessionId, kept?.path ?? normalized);
+        }
         return this.refreshSession(sessionId);
+    }
+
+    /** Forgets a subtitle saved for the playing video and deletes its copy. */
+    removeSavedSubtitle(
+        sessionId: string,
+        savedId: string
+    ): EmbeddedMpvSession | null {
+        this.assertEmbeddedMpvEnabled();
+        const session = this.sessions.get(sessionId);
+        if (session && typeof savedId === 'string' && savedId) {
+            this.savedSubtitles.remove(sessionId, session.streamUrl, savedId);
+        }
+        return this.refreshSession(sessionId);
+    }
+
+    private getSavedSubtitleStore(): SavedSubtitleStore | null {
+        if (!this.savedSubtitleStore) {
+            try {
+                this.savedSubtitleStore = new SavedSubtitleStore(
+                    path.join(app.getPath('userData'), 'saved-subtitles')
+                );
+            } catch {
+                return null;
+            }
+        }
+        return this.savedSubtitleStore;
+    }
+
+    /** Keeping a file must never stop it from being shown. */
+    private keepSubtitle(
+        session: EmbeddedMpvRuntimeSession,
+        filePath: string,
+        slot: 'primary' | 'secondary'
+    ): { path: string; trackId: number | null } | null {
+        try {
+            return this.savedSubtitles.save(
+                session.id,
+                session.streamUrl,
+                filePath,
+                slot
+            );
+        } catch (error) {
+            console.warn('[Embedded MPV] Could not keep the subtitle file:', error);
+            return null;
+        }
+    }
+
+    private rememberSubtitle(
+        session: EmbeddedMpvRuntimeSession,
+        slot: 'primary' | 'secondary',
+        trackId: number
+    ): void {
+        try {
+            this.savedSubtitles.remember(
+                session.id,
+                session.streamUrl,
+                slot,
+                trackId
+            );
+        } catch (error) {
+            console.warn('[Embedded MPV] Could not remember the subtitle choice:', error);
+        }
     }
 
     setSecondarySubtitleLayout(
@@ -1151,6 +1250,7 @@ export class EmbeddedMpvNativeService {
             return null;
         }
         this.reconnect.cancel(session.reconnect);
+        this.savedSubtitles.forget(sessionId);
         session.lastRecordingStart = null;
         session.recordingRunningAtLoss = false;
         session.restartRecordingAfterReconnect = false;
@@ -1434,6 +1534,15 @@ export class EmbeddedMpvNativeService {
             updatedAt: new Date().toISOString(),
             ...(snapshot.error ? { error: snapshot.error } : {}),
         };
+
+        try {
+            const saved = this.savedSubtitles.observe(sessionId, payload);
+            if (saved) {
+                payload.savedSubtitles = saved;
+            }
+        } catch (error) {
+            console.warn('[Embedded MPV] Saved subtitles failed:', error);
+        }
 
         const previousStatus = session.lastStatus;
         session.streamUrl = payload.streamUrl;

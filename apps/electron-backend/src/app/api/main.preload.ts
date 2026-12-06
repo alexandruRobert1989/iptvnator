@@ -760,6 +760,15 @@ const electronApi: ElectronBridgeApi = {
             sessionId,
             filePath
         ),
+    removeEmbeddedMpvSavedSubtitle: (
+        sessionId: string,
+        savedId: string
+    ): Promise<EmbeddedMpvSession | null> =>
+        ipcRenderer.invoke(
+            'EMBEDDED_MPV_REMOVE_SAVED_SUBTITLE',
+            sessionId,
+            savedId
+        ),
     setEmbeddedMpvSecondarySubtitleLayout: (
         sessionId: string,
         layout: SecondarySubtitleLayout

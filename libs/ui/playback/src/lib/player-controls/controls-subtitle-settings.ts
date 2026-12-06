@@ -47,6 +47,15 @@ export class ControlsSubtitleSettings {
         this.applySecondary((c) => c.commands.setSecondarySubtitleTrack?.(trackId));
     }
 
+    removeSaved(savedId: string): void {
+        const controller = this.deps.controller();
+        if (!controller.capabilities().savedSubtitles) {
+            return;
+        }
+        this.deps.revealSticky();
+        controller.commands.removeSavedSubtitle?.(savedId);
+    }
+
     loadSecondaryFile(): void {
         this.applySecondary((c) => c.commands.addSecondarySubtitleFile?.());
     }

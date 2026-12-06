@@ -259,6 +259,19 @@ export class EmbeddedMpvFrameCopyAdapter implements NativeEmbeddedMpvAddon {
         );
     }
 
+    addSavedSubtitle(sessionId: string, filePath: string, title: string): void {
+        this.send(
+            sessionId,
+            `sub-add-saved\tpath=${encodeProtocolValue(filePath)}\ttitle=${encodeProtocolValue(title)}`
+        );
+    }
+
+    removeSubtitleTrack(sessionId: string, trackId: number): void {
+        if (Number.isInteger(trackId) && trackId >= 0) {
+            this.send(sessionId, `sub-remove\tid=${trackId}`);
+        }
+    }
+
     setSecondarySubtitleLayout(
         sessionId: string,
         layout: SecondarySubtitleLayout
