@@ -335,6 +335,15 @@
     padding: 0 4px;
 }
 
+// One sentence under a subheading: same secondary ink, normal case.
+.player-settings__hint {
+    margin: 0;
+    padding: 0 4px;
+    color: var(--pc-text-secondary, #9aa3b2);
+    font-size: 12px;
+    line-height: 1.4;
+}
+
 .player-settings__delay-row {
     display: flex;
     align-items: center;

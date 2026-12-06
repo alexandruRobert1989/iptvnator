@@ -1,6 +1,8 @@
+import { normalizeSecondarySubtitleLayout } from '@iptvnator/shared/interfaces';
 import type {
     PlayerController,
     PlayerSubtitleStyle,
+    SecondarySubtitleLayout,
 } from './player-controls.model';
 import { clampSubtitleDelay } from './subtitle-style';
 
@@ -38,6 +40,51 @@ export class ControlsSubtitleSettings {
     setColor(color: string | null): void {
         const controller = this.deps.controller();
         this.applyStyle({ ...controller.state().subtitleStyle, color });
+    }
+
+    /** Second subtitle: -1 = off. */
+    secondaryTrack(trackId: number): void {
+        this.applySecondary((c) => c.commands.setSecondarySubtitleTrack?.(trackId));
+    }
+
+    loadSecondaryFile(): void {
+        this.applySecondary((c) => c.commands.addSecondarySubtitleFile?.());
+    }
+
+    /** Moves the second subtitle; positive = lower on the picture. */
+    moveSecondary(deltaPercent: number): void {
+        this.setSecondaryLayout((layout) => ({
+            ...layout,
+            positionPercent: layout.positionPercent + deltaPercent,
+        }));
+    }
+
+    setSecondaryPosition(positionPercent: number): void {
+        this.setSecondaryLayout((layout) => ({ ...layout, positionPercent }));
+    }
+
+    setSecondarySize(sizePercent: number): void {
+        this.setSecondaryLayout((layout) => ({ ...layout, sizePercent }));
+    }
+
+    private setSecondaryLayout(
+        change: (layout: SecondarySubtitleLayout) => SecondarySubtitleLayout
+    ): void {
+        const layout = this.deps.controller().state().secondarySubtitle?.layout;
+        if (!layout) {
+            return;
+        }
+        const next = normalizeSecondarySubtitleLayout(change(layout));
+        this.applySecondary((c) => c.commands.setSecondarySubtitleLayout?.(next));
+    }
+
+    private applySecondary(run: (controller: PlayerController) => void): void {
+        const controller = this.deps.controller();
+        if (!controller.capabilities().secondarySubtitles) {
+            return;
+        }
+        this.deps.revealSticky();
+        run(controller);
     }
 
     private applyDelay(seconds: number): void {

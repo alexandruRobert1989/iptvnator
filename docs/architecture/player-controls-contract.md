@@ -1678,6 +1678,27 @@ Per-engine implementations:
   plus round-trips the delay/style IPC. The native file dialog itself
   (`selectEmbeddedMpvSubtitleFile`) cannot be automated and is verified
   manually.
+
+### Second subtitle (Embedded MPV frame-copy)
+
+Capability `secondarySubtitles` adds a "Second subtitle" part at the end of
+the subtitles group: Off + the same track list (selected through mpv's
+`secondary-sid`, reported back in the snapshot as
+`selectedSecondarySubtitleTrackId`), "Load a file as the second subtitle…"
+(the same main-process dialog; the helper's `sub-add-secondary` adds the file
+with `sub-add … auto`, so the first subtitle is untouched, and selects the
+returned track id as `secondary-sid`), a position stepper (5 % steps, 0 = top,
+100 = bottom, reset = 85, just above the first subtitle) and the size presets.
+State `secondarySubtitle { tracks, layout }`; commands
+`setSecondarySubtitleTrack`, `addSecondarySubtitleFile`,
+`setSecondarySubtitleLayout` (all optional on other engines). The layout
+(`SecondarySubtitleLayout { positionPercent, sizePercent }`, rules in
+`@iptvnator/shared/interfaces` `secondary-subtitle.util.ts`, re-applied by the
+main process) maps to `secondary-sub-pos` / `secondary-sub-scale`, is stored
+under the `secondarySubtitleLayout` localStorage key and re-applied to every
+new session (`EmbeddedMpvSecondarySubtitle`). The color follows the first
+subtitle's (mpv has no separate secondary color). A loaded second file is not
+restored after an automatic reconnect.
 - **Not wired (capabilities stay false):** Video.js shared mode (its emulated
   text-track display needs a separate remote-track + CSS integration — a
   follow-up), the vendor-chrome (preference-off) web players by design, the

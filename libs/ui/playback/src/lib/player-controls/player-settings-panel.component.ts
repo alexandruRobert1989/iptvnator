@@ -18,7 +18,11 @@ import type { ControlsMenuSelection } from './controls-menu-selection';
 import type { ControlsSettings } from './controls-settings';
 import type { SettingsGroup } from './controls-settings-groups';
 import type { ControlsSubtitleSettings } from './controls-subtitle-settings';
-import type { PlayerController } from './player-controls.model';
+import { DEFAULT_SECONDARY_SUBTITLE_LAYOUT } from '@iptvnator/shared/interfaces';
+import type {
+    PlayerController,
+    PlayerSecondarySubtitleState,
+} from './player-controls.model';
 import {
     SettingsRadioDirective,
     SettingsRadioGroupDirective,
@@ -87,6 +91,10 @@ export class PlayerSettingsPanelComponent implements OnDestroy {
     readonly subtitleColorPresets = SUBTITLE_COLOR_PRESETS;
     readonly subtitleDelayStep = SUBTITLE_DELAY_STEP_SECONDS;
     readonly subtitleDelayLabel = subtitleDelayLabel;
+    /** Each press moves the second subtitle by this share of the height. */
+    readonly secondaryPositionStep = 5;
+    readonly defaultSecondaryPosition =
+        DEFAULT_SECONDARY_SUBTITLE_LAYOUT.positionPercent;
 
     /** The control that opened the panel, and whether the keyboard did. */
     private readonly opener = document.activeElement;
@@ -164,6 +172,10 @@ export class PlayerSettingsPanelComponent implements OnDestroy {
     /** The id of a heading that names the dialog or one of its groups. */
     headingId(name: string): string {
         return `${this.idPrefix}-${name}`;
+    }
+
+    hasSecondTrack(second: PlayerSecondarySubtitleState): boolean {
+        return second.tracks.some((track) => track.selected);
     }
 
     loadExternalSubtitle(): void {

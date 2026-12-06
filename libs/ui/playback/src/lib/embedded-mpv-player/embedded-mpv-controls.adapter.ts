@@ -10,6 +10,7 @@ import {
 } from '@angular/core';
 import {
     EmbeddedMpvSession,
+    EmbeddedMpvSubtitleTrack,
     EmbeddedMpvSupport,
     RecordingStartMetadata,
     RecordingStoppedEvent,
@@ -43,6 +44,7 @@ import { resolveRecordingFeedback } from './embedded-mpv-controls-recording-feed
 import { EmbeddedMpvControlsRecording } from './embedded-mpv-controls-recording';
 import { EmbeddedMpvSessionController } from './embedded-mpv-session-controller';
 import { EmbeddedMpvSubtitleSettings } from './embedded-mpv-subtitle-settings';
+import { EmbeddedMpvSecondarySubtitle } from './embedded-mpv-secondary-subtitle';
 import { toPlayerStreamStats } from './embedded-mpv-stream-stats';
 
 export interface EmbeddedMpvControlsContext {
@@ -92,6 +94,9 @@ export class EmbeddedMpvControlsAdapter implements PlayerController {
     private readonly subtitleSettings = new EmbeddedMpvSubtitleSettings(
         this.controller
     );
+    private readonly secondarySubtitle = new EmbeddedMpvSecondarySubtitle(
+        this.controller
+    );
     private readonly recordingTransitionKey = computed(() => {
         const playbackIdentity = this.recordingPlaybackIdentity();
         const sessionId = this.activeSessionId();
@@ -130,6 +135,8 @@ export class EmbeddedMpvControlsAdapter implements PlayerController {
             externalSubtitles: optionalCapabilities?.externalSubtitles ?? false,
             subtitleDelay: optionalCapabilities?.subtitleDelay ?? false,
             subtitleStyle: optionalCapabilities?.subtitleStyle ?? false,
+            secondarySubtitles:
+                optionalCapabilities?.secondarySubtitles ?? false,
             playbackSpeed: optionalCapabilities?.playbackSpeed ?? false,
             aspectRatio: optionalCapabilities?.aspectOverride ?? false,
             recording: optionalCapabilities?.recording ?? false,
@@ -201,21 +208,18 @@ export class EmbeddedMpvControlsAdapter implements PlayerController {
             subtitleTracks: (session?.subtitleTracks ?? []).map(
                 (track, index) => ({
                     id: track.id,
-                    label: subtitleTrackLabel(track, index, {
-                        fallback: this.translate.instant(
-                            'EMBEDDED_MPV.PLAYER.SUBTITLE_TRACK_FALLBACK',
-                            { index: index + 1 }
-                        ),
-                        defaultLabel: this.translate.instant(
-                            'EMBEDDED_MPV.PLAYER.TRACK_DEFAULT'
-                        ),
-                    }),
+                    label: this.subtitleLabel(track, index),
                     selected: track.selected,
                 })
             ),
             subtitlesEnabled: (session?.selectedSubtitleTrackId ?? -1) >= 0,
             subtitleDelaySeconds: this.subtitleSettings.delaySeconds(),
             subtitleStyle: this.subtitleSettings.style(),
+            secondarySubtitle: this.secondarySubtitle.state(
+                this.capabilities().secondarySubtitles === true,
+                session,
+                (track, index) => this.subtitleLabel(track, index)
+            ),
             // MPV demuxes one program; no HLS/DASH rendition list is surfaced.
             qualityLevels: [],
             qualityAutoEnabled: true,
@@ -260,6 +264,10 @@ export class EmbeddedMpvControlsAdapter implements PlayerController {
             this.subtitleSettings.addExternalSubtitle(),
         setSubtitleDelay: (seconds) => this.subtitleSettings.setDelay(seconds),
         setSubtitleStyle: (style) => this.subtitleSettings.setStyle(style),
+        setSecondarySubtitleTrack: (id) => this.secondarySubtitle.setTrack(id),
+        addSecondarySubtitleFile: () => this.secondarySubtitle.addFile(),
+        setSecondarySubtitleLayout: (layout) =>
+            this.secondarySubtitle.setLayout(layout),
         setQualityLevel: () => undefined,
         setPlaybackSpeed: (speed) => void this.controller.setSpeed(speed),
         setAspectRatio: (value) => void this.controller.setAspect(value),
@@ -347,6 +355,16 @@ export class EmbeddedMpvControlsAdapter implements PlayerController {
             untracked(() => this.subtitleSettings.syncSession(sessionId));
         });
 
+        // The remembered position and size of the second subtitle, applied
+        // to each session of an engine that can show one.
+        effect(() => {
+            const sessionId = this.controller.support()?.capabilities
+                ?.secondarySubtitles
+                ? this.activeSessionId()
+                : null;
+            untracked(() => this.secondarySubtitle.syncSession(sessionId));
+        });
+
         effect(() => {
             const session = this.controller.session();
             const playbackIdentity = this.recordingPlaybackIdentity();
@@ -360,6 +378,21 @@ export class EmbeddedMpvControlsAdapter implements PlayerController {
 
     configure(context: EmbeddedMpvControlsContext): void {
         this.configuredContext.set(context);
+    }
+
+    private subtitleLabel(
+        track: EmbeddedMpvSubtitleTrack,
+        index: number
+    ): string {
+        return subtitleTrackLabel(track, index, {
+            fallback: this.translate.instant(
+                'EMBEDDED_MPV.PLAYER.SUBTITLE_TRACK_FALLBACK',
+                { index: index + 1 }
+            ),
+            defaultLabel: this.translate.instant(
+                'EMBEDDED_MPV.PLAYER.TRACK_DEFAULT'
+            ),
+        });
     }
 
     private isLivePlayback(playback: ResolvedPortalPlayback): boolean {

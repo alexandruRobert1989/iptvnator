@@ -32,7 +32,9 @@ import {
     EMBEDDED_MPV_SESSION_UPDATE,
     ResolvedPortalPlayback,
     clampSubtitleDelay,
+    normalizeSecondarySubtitleLayout,
     normalizeSubtitleStyle,
+    SecondarySubtitleLayout,
 } from '@iptvnator/shared/interfaces';
 import { isExternalPlayerTraceEnabled, trace } from './debug-trace';
 import { toNativeViewBounds } from './embedded-mpv-bounds.util';
@@ -77,6 +79,7 @@ export interface NativeEmbeddedMpvSessionSnapshot {
     audioDevice?: string;
     subtitleTracks?: EmbeddedMpvSubtitleTrack[];
     selectedSubtitleTrackId?: number | null;
+    selectedSecondarySubtitleTrackId?: number | null;
     chapters?: EmbeddedMpvChapter[];
     playbackSpeed?: number;
     aspectOverride?: string;
@@ -126,6 +129,12 @@ export interface NativeEmbeddedMpvAddon {
     addSubtitle?(sessionId: string, filePath: string): void;
     setSubtitleDelay?(sessionId: string, seconds: number): void;
     setSubtitleStyle?(sessionId: string, style: EmbeddedMpvSubtitleStyle): void;
+    setSecondarySubtitleTrack?(sessionId: string, trackId: number): void;
+    addSecondarySubtitle?(sessionId: string, filePath: string): void;
+    setSecondarySubtitleLayout?(
+        sessionId: string,
+        layout: SecondarySubtitleLayout
+    ): void;
     setSpeed?(sessionId: string, speed: number): void;
     setAspect?(sessionId: string, aspect: string): void;
     startRecording?(sessionId: string, targetPath: string): void;
@@ -379,6 +388,7 @@ export class EmbeddedMpvNativeService {
                 externalSubtitles: true,
                 subtitleDelay: true,
                 subtitleStyle: true,
+                secondarySubtitles: true,
             };
         }
         const addon = this.addon;
@@ -393,6 +403,10 @@ export class EmbeddedMpvNativeService {
             externalSubtitles: typeof addon?.addSubtitle === 'function',
             subtitleDelay: typeof addon?.setSubtitleDelay === 'function',
             subtitleStyle: typeof addon?.setSubtitleStyle === 'function',
+            secondarySubtitles:
+                typeof addon?.setSecondarySubtitleTrack === 'function' &&
+                typeof addon?.addSecondarySubtitle === 'function' &&
+                typeof addon?.setSecondarySubtitleLayout === 'function',
         };
     }
 
@@ -896,6 +910,62 @@ export class EmbeddedMpvNativeService {
         return this.refreshSession(sessionId);
     }
 
+    setSecondarySubtitleTrack(
+        sessionId: string,
+        trackId: number
+    ): EmbeddedMpvSession | null {
+        this.assertEmbeddedMpvEnabled();
+        const addon = this.getAddon();
+        if (typeof addon.setSecondarySubtitleTrack !== 'function') {
+            throw new Error(
+                'Embedded MPV addon does not support a second subtitle.'
+            );
+        }
+        addon.setSecondarySubtitleTrack(
+            sessionId,
+            Number.isInteger(trackId) ? trackId : -1
+        );
+        return this.refreshSession(sessionId);
+    }
+
+    addSecondarySubtitle(
+        sessionId: string,
+        filePath: string
+    ): EmbeddedMpvSession | null {
+        this.assertEmbeddedMpvEnabled();
+        const addon = this.getAddon();
+        if (typeof addon.addSecondarySubtitle !== 'function') {
+            throw new Error(
+                'Embedded MPV addon does not support a second subtitle.'
+            );
+        }
+        const normalized = typeof filePath === 'string' ? filePath.trim() : '';
+        if (!normalized || !existsSync(normalized)) {
+            throw new Error('The selected subtitle file was not found.');
+        }
+        addon.addSecondarySubtitle(sessionId, normalized);
+        return this.refreshSession(sessionId);
+    }
+
+    setSecondarySubtitleLayout(
+        sessionId: string,
+        layout: SecondarySubtitleLayout
+    ): EmbeddedMpvSession | null {
+        this.assertEmbeddedMpvEnabled();
+        const addon = this.getAddon();
+        if (typeof addon.setSecondarySubtitleLayout !== 'function') {
+            throw new Error(
+                'Embedded MPV addon does not support a second subtitle.'
+            );
+        }
+        // Re-validate untrusted IPC input with the renderer's own rules.
+        addon.setSecondarySubtitleLayout(
+            sessionId,
+            normalizeSecondarySubtitleLayout(layout)
+        );
+        return this.refreshSession(sessionId);
+    }
+
     async selectSubtitleFile(): Promise<string | null> {
         const result = await dialog.showOpenDialog({
             properties: ['openFile'],
@@ -1335,6 +1405,10 @@ export class EmbeddedMpvNativeService {
             selectedSubtitleTrackId:
                 typeof snapshot.selectedSubtitleTrackId === 'number'
                     ? snapshot.selectedSubtitleTrackId
+                    : null,
+            selectedSecondarySubtitleTrackId:
+                typeof snapshot.selectedSecondarySubtitleTrackId === 'number'
+                    ? snapshot.selectedSecondarySubtitleTrackId
                     : null,
             chapters: normalizeEmbeddedMpvChapters(snapshot.chapters),
             playbackSpeed:

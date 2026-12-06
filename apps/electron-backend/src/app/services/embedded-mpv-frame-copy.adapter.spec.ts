@@ -327,6 +327,29 @@ describe('EmbeddedMpvFrameCopyAdapter', () => {
         ]);
     });
 
+    it('sends the second-subtitle commands over stdin', () => {
+        const sessionId = createSession();
+
+        adapter.addSecondarySubtitle(sessionId, '/subs/film fr.srt');
+        expect(child.stdin.written.at(-1)).toBe(
+            'sub-add-secondary\tpath=/subs/film fr.srt\n'
+        );
+
+        adapter.setSecondarySubtitleTrack(sessionId, 3);
+        expect(child.stdin.written.at(-1)).toBe('secondary-sid\tvalue=3\n');
+        adapter.setSecondarySubtitleTrack(sessionId, -1);
+        expect(child.stdin.written.at(-1)).toBe('secondary-sid\tvalue=-1\n');
+
+        adapter.setSecondarySubtitleLayout(sessionId, {
+            positionPercent: 85,
+            sizePercent: 125,
+        });
+        expect(child.stdin.written.slice(-2)).toEqual([
+            'secondary-sub-pos\tvalue=85\n',
+            'secondary-sub-scale\tvalue=1.25\n',
+        ]);
+    });
+
     it('percent-escapes protocol-reserved characters in subtitle paths', () => {
         const sessionId = createSession();
         adapter.addSubtitle(sessionId, '/subs/tab\tname.srt');

@@ -52,6 +52,7 @@ import type {
     EmbeddedMpvBounds,
     EmbeddedMpvRecordingStartOptions,
     EmbeddedMpvSubtitleStyle,
+    SecondarySubtitleLayout,
     EmbeddedMpvSession,
     EmbeddedMpvSupport,
     ElectronBridgeApi,
@@ -741,6 +742,33 @@ const electronApi: ElectronBridgeApi = {
         style: EmbeddedMpvSubtitleStyle
     ): Promise<EmbeddedMpvSession | null> =>
         ipcRenderer.invoke('EMBEDDED_MPV_SET_SUBTITLE_STYLE', sessionId, style),
+    setEmbeddedMpvSecondarySubtitleTrack: (
+        sessionId: string,
+        trackId: number
+    ): Promise<EmbeddedMpvSession | null> =>
+        ipcRenderer.invoke(
+            'EMBEDDED_MPV_SET_SECONDARY_SUBTITLE_TRACK',
+            sessionId,
+            trackId
+        ),
+    addEmbeddedMpvSecondarySubtitle: (
+        sessionId: string,
+        filePath: string
+    ): Promise<EmbeddedMpvSession | null> =>
+        ipcRenderer.invoke(
+            'EMBEDDED_MPV_ADD_SECONDARY_SUBTITLE',
+            sessionId,
+            filePath
+        ),
+    setEmbeddedMpvSecondarySubtitleLayout: (
+        sessionId: string,
+        layout: SecondarySubtitleLayout
+    ): Promise<EmbeddedMpvSession | null> =>
+        ipcRenderer.invoke(
+            'EMBEDDED_MPV_SET_SECONDARY_SUBTITLE_LAYOUT',
+            sessionId,
+            layout
+        ),
     selectEmbeddedMpvSubtitleFile: (): Promise<string | null> =>
         ipcRenderer.invoke('EMBEDDED_MPV_SELECT_SUBTITLE_FILE'),
     setEmbeddedMpvSpeed: (

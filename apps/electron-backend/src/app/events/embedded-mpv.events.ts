@@ -18,7 +18,11 @@ import {
     EMBEDDED_MPV_SET_SUBTITLE_DELAY,
     EMBEDDED_MPV_SET_SUBTITLE_STYLE,
     EMBEDDED_MPV_SET_SUBTITLE_TRACK,
+    EMBEDDED_MPV_SET_SECONDARY_SUBTITLE_TRACK,
+    EMBEDDED_MPV_ADD_SECONDARY_SUBTITLE,
+    EMBEDDED_MPV_SET_SECONDARY_SUBTITLE_LAYOUT,
     EMBEDDED_MPV_SET_VOLUME,
+    SecondarySubtitleLayout,
     EmbeddedMpvSubtitleStyle,
     EMBEDDED_MPV_GET_DEFAULT_RECORDING_FOLDER,
     EMBEDDED_MPV_SELECT_RECORDING_FOLDER,
@@ -198,6 +202,24 @@ handleEmbeddedMpv(
     EMBEDDED_MPV_SET_SUBTITLE_STYLE,
     (sessionId: string, style: EmbeddedMpvSubtitleStyle) =>
         getService().setSubtitleStyle(sessionId, style)
+);
+
+handleEmbeddedMpv(
+    EMBEDDED_MPV_SET_SECONDARY_SUBTITLE_TRACK,
+    (sessionId: string, trackId: number) =>
+        getService().setSecondarySubtitleTrack(sessionId, trackId)
+);
+
+handleEmbeddedMpv(
+    EMBEDDED_MPV_ADD_SECONDARY_SUBTITLE,
+    (sessionId: string, filePath: string) =>
+        getService().addSecondarySubtitle(sessionId, filePath)
+);
+
+handleEmbeddedMpv(
+    EMBEDDED_MPV_SET_SECONDARY_SUBTITLE_LAYOUT,
+    (sessionId: string, layout: SecondarySubtitleLayout) =>
+        getService().setSecondarySubtitleLayout(sessionId, layout)
 );
 
 handleEmbeddedMpv(EMBEDDED_MPV_SELECT_SUBTITLE_FILE, () =>

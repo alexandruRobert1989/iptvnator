@@ -2,6 +2,7 @@ import { Signal, WritableSignal } from '@angular/core';
 import {
     EmbeddedMpvSession,
     EmbeddedMpvSubtitleStyle,
+    SecondarySubtitleLayout,
     RecordingStartMetadata,
 } from '@iptvnator/shared/interfaces';
 
@@ -138,6 +139,43 @@ export class EmbeddedMpvCommandRunner {
         }
         const updated = await this.run(id, () => addSubtitle(id, filePath));
         return updated !== null;
+    }
+
+    async setSecondarySubtitleTrack(trackId: number): Promise<void> {
+        const id = this.ctx.sessionId();
+        const setTrack = this.bridge()?.setEmbeddedMpvSecondarySubtitleTrack;
+        if (!id || !setTrack) {
+            return;
+        }
+        await this.run(id, () => setTrack(id, trackId));
+    }
+
+    /** Same dialog as the first subtitle; the file becomes the second one. */
+    async addSecondarySubtitle(): Promise<boolean> {
+        const id = this.ctx.sessionId();
+        const electron = this.bridge();
+        const selectSubtitleFile = electron?.selectEmbeddedMpvSubtitleFile;
+        const addSecondary = electron?.addEmbeddedMpvSecondarySubtitle;
+        if (!id || !selectSubtitleFile || !addSecondary) {
+            return false;
+        }
+        const filePath = await this.guardIpc(selectSubtitleFile);
+        if (!filePath || this.ctx.sessionId() !== id) {
+            return false;
+        }
+        const updated = await this.run(id, () => addSecondary(id, filePath));
+        return updated !== null;
+    }
+
+    async setSecondarySubtitleLayout(
+        layout: SecondarySubtitleLayout
+    ): Promise<void> {
+        const id = this.ctx.sessionId();
+        const setLayout = this.bridge()?.setEmbeddedMpvSecondarySubtitleLayout;
+        if (!id || !setLayout) {
+            return;
+        }
+        await this.run(id, () => setLayout(id, layout));
     }
 
     async setSubtitleDelay(seconds: number): Promise<void> {

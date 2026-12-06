@@ -1,5 +1,8 @@
 import type { Signal } from '@angular/core';
-import type { PlayerSubtitleStyle } from '@iptvnator/shared/interfaces';
+import type {
+    PlayerSubtitleStyle,
+    SecondarySubtitleLayout,
+} from '@iptvnator/shared/interfaces';
 import type { PlayerStreamStatsSource } from './player-stream-stats.model';
 
 export type PlayerStatus =
@@ -17,6 +20,8 @@ export interface PlayerControlsCapabilities {
     subtitleDelay: boolean;
     /** Adjusting subtitle text size and color. */
     subtitleStyle: boolean;
+    /** A second subtitle shown with the first, its file, position and size. */
+    secondarySubtitles?: boolean;
     /** Manifest-driven: true only when the source exposes >1 video rendition. */
     qualityLevels: boolean;
     playbackSpeed: boolean;
@@ -31,7 +36,13 @@ export interface PlayerControlsCapabilities {
 
 // Canonical shape lives in @iptvnator/shared/interfaces so the Electron main
 // process validates IPC payloads against the identical contract.
-export type { PlayerSubtitleStyle };
+export type { PlayerSubtitleStyle, SecondarySubtitleLayout };
+
+/** The second subtitle: which track (none selected = off) and where. */
+export interface PlayerSecondarySubtitleState {
+    tracks: PlayerTrack[];
+    layout: SecondarySubtitleLayout;
+}
 
 export interface PlayerTrack {
     id: number;
@@ -127,6 +138,8 @@ export interface PlayerControlsState {
     subtitleDelaySeconds: number;
     /** Current subtitle presentation preferences. */
     subtitleStyle: PlayerSubtitleStyle;
+    /** Absent when the engine cannot show a second subtitle. */
+    secondarySubtitle?: PlayerSecondarySubtitleState;
     /**
      * Per-level quality options ("1080p", …). A level reports `selected` only
      * while a manual selection is active; with ABR on, none is selected.
@@ -159,6 +172,11 @@ export interface PlayerControlsCommands {
     addExternalSubtitleFile(): void;
     setSubtitleDelay(seconds: number): void;
     setSubtitleStyle(style: PlayerSubtitleStyle): void;
+    /** Second subtitle (optional per engine); -1 = off. */
+    setSecondarySubtitleTrack?(id: number): void;
+    /** Opens the subtitle file picker; shows the file as the second one. */
+    addSecondarySubtitleFile?(): void;
+    setSecondarySubtitleLayout?(layout: SecondarySubtitleLayout): void;
     setQualityLevel(id: number): void; // AUTO_QUALITY_LEVEL_ID (-1) = auto
     setPlaybackSpeed(speed: number): void;
     setAspectRatio(value: string): void;

@@ -9,6 +9,7 @@ import type {
     XtreamCatalogStateResult,
 } from './xtream-content-selection';
 import type { ZoomLevelAction } from './zoom-level.util';
+import type { SecondarySubtitleLayout } from './secondary-subtitle.util';
 import type {
     CatchupDownloadMetadata,
     DownloadRecoveryResult,
@@ -1482,6 +1483,20 @@ export interface ElectronBridgeApi {
     setEmbeddedMpvSubtitleStyle?: (
         sessionId: string,
         style: EmbeddedMpvSubtitleStyle
+    ) => Promise<EmbeddedMpvSession | null>;
+    /** Second subtitle (mpv `secondary-sid`); -1 = none. */
+    setEmbeddedMpvSecondarySubtitleTrack?: (
+        sessionId: string,
+        trackId: number
+    ) => Promise<EmbeddedMpvSession | null>;
+    /** Loads a subtitle file and shows it as the second subtitle. */
+    addEmbeddedMpvSecondarySubtitle?: (
+        sessionId: string,
+        filePath: string
+    ) => Promise<EmbeddedMpvSession | null>;
+    setEmbeddedMpvSecondarySubtitleLayout?: (
+        sessionId: string,
+        layout: SecondarySubtitleLayout
     ) => Promise<EmbeddedMpvSession | null>;
     /** Opens the main-process subtitle file dialog; null when cancelled. */
     selectEmbeddedMpvSubtitleFile?: () => Promise<string | null>;

@@ -23,6 +23,11 @@ export interface EmbeddedMpvCapabilities {
     subtitleDelay?: boolean;
     /** Adjusting `sub-scale`/`sub-color` at runtime (frame-copy engine). */
     subtitleStyle?: boolean;
+    /**
+     * A second subtitle shown with the first (`secondary-sid`), its file,
+     * position and size (frame-copy engine).
+     */
+    secondarySubtitles?: boolean;
 }
 
 /**
@@ -169,6 +174,8 @@ export interface EmbeddedMpvSession {
     audioDevice?: string;
     subtitleTracks: EmbeddedMpvSubtitleTrack[];
     selectedSubtitleTrackId: number | null;
+    /** mpv `secondary-sid`; absent from engines without a second subtitle. */
+    selectedSecondarySubtitleTrackId?: number | null;
     playbackSpeed: number;
     aspectOverride: string;
     /**

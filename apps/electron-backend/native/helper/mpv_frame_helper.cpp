@@ -124,6 +124,8 @@ struct SnapshotState {
     int64_t selectedAudioTrackId = -1;
     std::vector<TrackInfo> subtitleTracks;
     int64_t selectedSubtitleTrackId = -1;
+    /* mpv's `secondary-sid`: a second subtitle drawn with the first one. */
+    int64_t selectedSecondarySubtitleTrackId = -1;
     std::vector<ChapterInfo> chapters;
     /* Sound outputs (`audio-device-list`: name, description) and the chosen
      * one (`audio-device`, "auto" = the system output). */
@@ -303,6 +305,12 @@ std::string composeSnapshotLocked() {
                    (double)s.selectedSubtitleTrackId);
     } else {
         writer.nullValue("selectedSubtitleTrackId");
+    }
+    if (s.selectedSecondarySubtitleTrackId >= 0) {
+        writer.num("selectedSecondarySubtitleTrackId",
+                   (double)s.selectedSecondarySubtitleTrackId);
+    } else {
+        writer.nullValue("selectedSecondarySubtitleTrackId");
     }
     /* Always emitted: the adapter merges snapshot events field by field, so
      * an omitted key would keep the previous file's chapters. */
@@ -597,6 +605,15 @@ void handlePropertyChange(const mpv_event_property& property) {
         } else {
             s.selectedSubtitleTrackId = -1;
         }
+    } else if (name == "secondary-sid" &&
+               property.format == MPV_FORMAT_STRING && property.data) {
+        int64_t selected = -1;
+        if (parseTrackSelection(*static_cast<char**>(property.data),
+                                selected)) {
+            s.selectedSecondarySubtitleTrackId = selected;
+        } else {
+            s.selectedSecondarySubtitleTrackId = -1;
+        }
     } else if (name == "speed" && property.format == MPV_FORMAT_DOUBLE &&
                property.data) {
         s.playbackSpeed = *static_cast<double*>(property.data);
@@ -679,6 +696,7 @@ void runMpvEventLoop() {
                     s.selectedAudioTrackId = -1;
                     s.subtitleTracks.clear();
                     s.selectedSubtitleTrackId = -1;
+                    s.selectedSecondarySubtitleTrackId = -1;
                     s.chapters.clear();
                     g_state.loadedPath = false;
                     markDirtyLocked();
@@ -765,6 +783,41 @@ void runMpvEventLoop() {
 
 void setPropertyString(const char* name, const std::string& value) {
     mpv_set_property_string(g_state.mpv, name, value.c_str());
+}
+
+void addSecondarySubtitle(const std::string& path) {
+    mpv_node args[3];
+    mpv_node_list list = {};
+    args[0].format = MPV_FORMAT_STRING;
+    args[0].u.string = const_cast<char*>("sub-add");
+    args[1].format = MPV_FORMAT_STRING;
+    args[1].u.string = const_cast<char*>(path.c_str());
+    args[2].format = MPV_FORMAT_STRING;
+    args[2].u.string = const_cast<char*>("auto");
+    list.num = 3;
+    list.values = args;
+    mpv_node command = {};
+    command.format = MPV_FORMAT_NODE_ARRAY;
+    command.u.list = &list;
+    mpv_node result = {};
+    if (mpv_command_node(g_state.mpv, &command, &result) < 0) {
+        return;
+    }
+    int64_t trackId = -1;
+    if (result.format == MPV_FORMAT_NODE_MAP && result.u.list) {
+        for (int i = 0; i < result.u.list->num; i++) {
+            const mpv_node& value = result.u.list->values[i];
+            if (std::strcmp(result.u.list->keys[i], "track_id") == 0 &&
+                value.format == MPV_FORMAT_INT64) {
+                trackId = value.u.int64;
+            }
+        }
+    }
+    mpv_free_node_contents(&result);
+    if (trackId >= 0) {
+        mpv_set_property_string(g_state.mpv, "secondary-sid",
+                                std::to_string(trackId).c_str());
+    }
 }
 
 void handleLoadCommand(const Command& command) {
@@ -873,7 +926,8 @@ void handleCommand(const Command& command) {
         double percent =
             std::clamp(command.getDouble("value", 1) * 100.0, 0.0, 100.0);
         mpv_set_property(g_state.mpv, "volume", MPV_FORMAT_DOUBLE, &percent);
-    } else if (command.name == "aid" || command.name == "sid") {
+    } else if (command.name == "aid" || command.name == "sid" ||
+               command.name == "secondary-sid") {
         const std::string value = command.get("value");
         setPropertyString(command.name.c_str(),
                           value == "-1" ? "no" : value);
@@ -891,6 +945,34 @@ void handleCommand(const Command& command) {
             const char* args[] = {"sub-add", path.c_str(), "select", nullptr};
             mpv_command(g_state.mpv, args);
         }
+    } else if (command.name == "sub-add-secondary") {
+        /* Loads the file without touching the first subtitle, then shows it
+         * as the second one: `auto` adds the track unselected, and mpv
+         * answers with the new track's id. */
+        const std::string path = command.get("path");
+        if (!path.empty()) {
+            addSecondarySubtitle(path);
+        }
+    } else if (command.name == "secondary-sub-delay") {
+        double delay =
+            std::clamp(command.getDouble("value", 0), -60.0, 60.0);
+        mpv_set_property(g_state.mpv, "secondary-sub-delay",
+                         MPV_FORMAT_DOUBLE, &delay);
+    } else if (command.name == "secondary-sub-scale") {
+        double scale = std::clamp(command.getDouble("value", 1), 0.25, 4.0);
+        mpv_set_property(g_state.mpv, "secondary-sub-scale",
+                         MPV_FORMAT_DOUBLE, &scale);
+    } else if (command.name == "secondary-sub-pos") {
+        /* 0 = top of the picture (mpv's default), 100 = bottom. */
+        double position =
+            std::clamp(command.getDouble("value", 0), 0.0, 100.0);
+        mpv_set_property(g_state.mpv, "secondary-sub-pos", MPV_FORMAT_DOUBLE,
+                         &position);
+    } else if (command.name == "sub-pos") {
+        double position =
+            std::clamp(command.getDouble("value", 100), 0.0, 100.0);
+        mpv_set_property(g_state.mpv, "sub-pos", MPV_FORMAT_DOUBLE,
+                         &position);
     } else if (command.name == "sub-delay") {
         double delay =
             std::clamp(command.getDouble("value", 0), -60.0, 60.0);
@@ -1271,6 +1353,7 @@ int main(int argc, char** argv) {
     mpv_observe_property(g_state.mpv, 26, "audio-device-list",
                          MPV_FORMAT_NODE);
     mpv_observe_property(g_state.mpv, 27, "audio-device", MPV_FORMAT_STRING);
+    mpv_observe_property(g_state.mpv, 28, "secondary-sid", MPV_FORMAT_STRING);
 
     g_state.pipeline.onGenerationChanged = [](const std::string& name,
                                               int width, int height,

@@ -5,6 +5,7 @@ import {
     EmbeddedMpvBounds,
     EmbeddedMpvFrameSource,
     ResolvedPortalPlayback,
+    SecondarySubtitleLayout,
 } from '@iptvnator/shared/interfaces';
 import { isFrameCopyPlatformSupported } from './embedded-mpv-frame-copy-platform.util';
 import {
@@ -245,6 +246,31 @@ export class EmbeddedMpvFrameCopyAdapter implements NativeEmbeddedMpvAddon {
 
     addSubtitle(sessionId: string, filePath: string): void {
         this.send(sessionId, `sub-add\tpath=${encodeProtocolValue(filePath)}`);
+    }
+
+    setSecondarySubtitleTrack(sessionId: string, trackId: number): void {
+        this.send(sessionId, `secondary-sid\tvalue=${trackId}`);
+    }
+
+    addSecondarySubtitle(sessionId: string, filePath: string): void {
+        this.send(
+            sessionId,
+            `sub-add-secondary\tpath=${encodeProtocolValue(filePath)}`
+        );
+    }
+
+    setSecondarySubtitleLayout(
+        sessionId: string,
+        layout: SecondarySubtitleLayout
+    ): void {
+        this.send(
+            sessionId,
+            `secondary-sub-pos\tvalue=${layout.positionPercent}`
+        );
+        this.send(
+            sessionId,
+            `secondary-sub-scale\tvalue=${layout.sizePercent / 100}`
+        );
     }
 
     setSubtitleDelay(sessionId: string, seconds: number): void {

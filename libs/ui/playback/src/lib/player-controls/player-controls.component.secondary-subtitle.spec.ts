@@ -1,0 +1,214 @@
+import { WritableSignal, signal } from '@angular/core';
+import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { TranslateModule, TranslateService } from '@ngx-translate/core';
+import {
+    DEFAULT_PLAYER_CAPABILITIES,
+    createEmptyControlsState,
+} from './player-controls-defaults';
+import { PlayerControlsComponent } from './player-controls.component';
+import type {
+    PlayerControlsCapabilities,
+    PlayerControlsCommands,
+    PlayerControlsState,
+    PlayerController,
+} from './player-controls.model';
+
+function createFakeController() {
+    const capabilities: WritableSignal<PlayerControlsCapabilities> = signal({
+        ...DEFAULT_PLAYER_CAPABILITIES,
+        subtitles: true,
+        externalSubtitles: true,
+    });
+    const state: WritableSignal<PlayerControlsState> = signal(
+        createEmptyControlsState()
+    );
+    const commands: jest.Mocked<PlayerControlsCommands> = {
+        togglePlay: jest.fn(),
+        seekTo: jest.fn(),
+        seekBy: jest.fn(),
+        setVolume: jest.fn(),
+        setAudioTrack: jest.fn(),
+        setSubtitleTrack: jest.fn(),
+        addExternalSubtitleFile: jest.fn(),
+        setSubtitleDelay: jest.fn(),
+        setSubtitleStyle: jest.fn(),
+        setSecondarySubtitleTrack: jest.fn(),
+        addSecondarySubtitleFile: jest.fn(),
+        setSecondarySubtitleLayout: jest.fn(),
+        setQualityLevel: jest.fn(),
+        setPlaybackSpeed: jest.fn(),
+        setAspectRatio: jest.fn(),
+        toggleRecording: jest.fn(),
+        togglePictureInPicture: jest.fn(),
+    };
+    const controller: PlayerController = { capabilities, state, commands };
+    return { controller, capabilities, state, commands };
+}
+
+const TRACKS = [
+    { id: 1, label: 'English', selected: true },
+    { id: 2, label: 'Français', selected: false },
+];
+
+describe('PlayerControlsComponent second subtitle', () => {
+    let fixture: ComponentFixture<PlayerControlsComponent>;
+    let fake: ReturnType<typeof createFakeController>;
+
+    const query = (selector: string) =>
+        fixture.nativeElement.querySelector(selector) as HTMLElement | null;
+
+    const section = () =>
+        query('[data-test-id="player-controls-secondary-subtitle"]');
+
+    const buttonNamed = (name: string) =>
+        Array.from(
+            section()?.querySelectorAll<HTMLButtonElement>('button') ?? []
+        ).find(
+            (button) =>
+                button.querySelector('span')?.textContent?.trim() === name ||
+                button.getAttribute('aria-label') === name
+        ) ?? null;
+
+    const show = (
+        secondTrack: number | null,
+        positionPercent = 85,
+        sizePercent = 100
+    ) => {
+        fake.capabilities.update((c) => ({ ...c, secondarySubtitles: true }));
+        fake.state.set({
+            ...createEmptyControlsState(),
+            subtitleTracks: TRACKS,
+            subtitlesEnabled: true,
+            secondarySubtitle: {
+                tracks: TRACKS.map((track) => ({
+                    ...track,
+                    selected: track.id === secondTrack,
+                })),
+                layout: { positionPercent, sizePercent },
+            },
+        });
+        fixture.componentInstance.settings.open('subtitles');
+        fixture.detectChanges();
+    };
+
+    beforeEach(async () => {
+        await TestBed.configureTestingModule({
+            imports: [PlayerControlsComponent, TranslateModule.forRoot()],
+        }).compileComponents();
+
+        const translate = TestBed.inject(TranslateService);
+        translate.setTranslation('en', {
+            EMBEDDED_MPV: {
+                PLAYER: {
+                    SUBTITLES: 'Subtitles',
+                    SUBTITLES_OFF: 'Off',
+                    SECONDARY_SUBTITLE: 'Second subtitle',
+                    LOAD_SECONDARY_SUBTITLE_FILE:
+                        'Load a file as the second subtitle…',
+                    SECONDARY_SUBTITLE_UP: 'Move the second subtitle up',
+                    SECONDARY_SUBTITLE_DOWN: 'Move the second subtitle down',
+                    SECONDARY_SUBTITLE_POSITION_RESET:
+                        'Put it back just above the first one',
+                },
+            },
+        });
+        translate.use('en');
+
+        fake = createFakeController();
+        fixture = TestBed.createComponent(PlayerControlsComponent);
+        fixture.componentRef.setInput('controller', fake.controller);
+        fixture.detectChanges();
+    });
+
+    it('is not shown when the engine has no second subtitle', () => {
+        fake.state.set({
+            ...createEmptyControlsState(),
+            subtitleTracks: TRACKS,
+        });
+        fixture.componentInstance.settings.open('subtitles');
+        fixture.detectChanges();
+
+        expect(section()).toBeNull();
+    });
+
+    it('lists the tracks with the second one checked, and picks another', () => {
+        show(null);
+        const off = buttonNamed('Off');
+        expect(off?.classList).toContain('player-settings__option--selected');
+
+        buttonNamed('Français')?.click();
+        expect(fake.commands.setSecondarySubtitleTrack).toHaveBeenCalledWith(2);
+        // The first subtitle is not touched.
+        expect(fake.commands.setSubtitleTrack).not.toHaveBeenCalled();
+    });
+
+    it('turns the second subtitle off', () => {
+        show(2);
+        expect(buttonNamed('Français')?.classList).toContain(
+            'player-settings__option--selected'
+        );
+
+        buttonNamed('Off')?.click();
+        expect(fake.commands.setSecondarySubtitleTrack).toHaveBeenCalledWith(
+            -1
+        );
+    });
+
+    it('loads a file as the second subtitle', () => {
+        show(null);
+        query(
+            '[data-test-id="player-controls-load-secondary-subtitle"]'
+        )?.click();
+
+        expect(fake.commands.addSecondarySubtitleFile).toHaveBeenCalledTimes(1);
+        expect(fake.commands.addExternalSubtitleFile).not.toHaveBeenCalled();
+    });
+
+    it('moves it up and down by 5 % and back to just above the first', () => {
+        show(2, 80, 125);
+
+        buttonNamed('Move the second subtitle down')?.click();
+        expect(
+            fake.commands.setSecondarySubtitleLayout
+        ).toHaveBeenLastCalledWith({ positionPercent: 85, sizePercent: 125 });
+        buttonNamed('Move the second subtitle up')?.click();
+        expect(
+            fake.commands.setSecondarySubtitleLayout
+        ).toHaveBeenLastCalledWith({ positionPercent: 75, sizePercent: 125 });
+        buttonNamed('Put it back just above the first one')?.click();
+        expect(
+            fake.commands.setSecondarySubtitleLayout
+        ).toHaveBeenLastCalledWith({ positionPercent: 85, sizePercent: 125 });
+    });
+
+    it('cannot go past the bottom or the top', () => {
+        show(2, 100);
+        expect(
+            (buttonNamed('Move the second subtitle down') as HTMLButtonElement)
+                .disabled
+        ).toBe(true);
+
+        show(2, 0);
+        expect(
+            (buttonNamed('Move the second subtitle up') as HTMLButtonElement)
+                .disabled
+        ).toBe(true);
+    });
+
+    it('changes its size without changing its place', () => {
+        show(2, 70);
+        const sizes = section()?.querySelector(
+            '[data-test-id="player-controls-secondary-size"]'
+        );
+        const large = Array.from(
+            sizes?.querySelectorAll<HTMLButtonElement>('button') ?? []
+        ).find((button) => button.textContent?.trim() === '150%');
+        large?.click();
+
+        expect(fake.commands.setSecondarySubtitleLayout).toHaveBeenCalledWith({
+            positionPercent: 70,
+            sizePercent: 150,
+        });
+        expect(fake.commands.setSubtitleStyle).not.toHaveBeenCalled();
+    });
+});

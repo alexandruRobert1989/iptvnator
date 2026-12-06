@@ -328,6 +328,214 @@
                     </div>
                 </div>
             }
+
+            @if (
+                capabilities().secondarySubtitles && state().secondarySubtitle;
+                as second
+            ) {
+                <div
+                    class="player-settings__subsection"
+                    data-test-id="player-controls-secondary-subtitle"
+                >
+                    <h4
+                        class="player-settings__subheading"
+                        [id]="headingId('secondary-subtitle')"
+                    >
+                        {{
+                            'EMBEDDED_MPV.PLAYER.SECONDARY_SUBTITLE' | translate
+                        }}
+                    </h4>
+                    <p class="player-settings__hint">
+                        {{
+                            'EMBEDDED_MPV.PLAYER.SECONDARY_SUBTITLE_HINT'
+                                | translate
+                        }}
+                    </p>
+                    @if (second.tracks.length > 0) {
+                        <div
+                            class="player-settings__options"
+                            appSettingsRadioGroup
+                            [attr.aria-labelledby]="
+                                headingId('secondary-subtitle')
+                            "
+                        >
+                            <button
+                                type="button"
+                                class="player-settings__option player-settings__option--default"
+                                [appSettingsRadio]="!hasSecondTrack(second)"
+                                [class.player-settings__option--selected]="
+                                    !hasSecondTrack(second)
+                                "
+                                (click)="subtitleSettings().secondaryTrack(-1)"
+                            >
+                                <span>{{
+                                    'EMBEDDED_MPV.PLAYER.SUBTITLES_OFF'
+                                        | translate
+                                }}</span>
+                                @if (!hasSecondTrack(second)) {
+                                    <mat-icon>check</mat-icon>
+                                }
+                            </button>
+                            @for (track of second.tracks; track track.id) {
+                                <button
+                                    type="button"
+                                    class="player-settings__option"
+                                    [appSettingsRadio]="track.selected"
+                                    [class.player-settings__option--selected]="
+                                        track.selected
+                                    "
+                                    (click)="
+                                        subtitleSettings().secondaryTrack(
+                                            track.id
+                                        )
+                                    "
+                                >
+                                    <span>{{ track.label }}</span>
+                                    @if (track.selected) {
+                                        <mat-icon>check</mat-icon>
+                                    }
+                                </button>
+                            }
+                        </div>
+                    }
+                    <button
+                        type="button"
+                        class="player-settings__option player-settings__option--action"
+                        data-test-id="player-controls-load-secondary-subtitle"
+                        (click)="subtitleSettings().loadSecondaryFile()"
+                    >
+                        <span>{{
+                            'EMBEDDED_MPV.PLAYER.LOAD_SECONDARY_SUBTITLE_FILE'
+                                | translate
+                        }}</span>
+                        <mat-icon>upload_file</mat-icon>
+                    </button>
+
+                    <h4
+                        class="player-settings__subheading"
+                        [id]="headingId('secondary-position')"
+                    >
+                        {{
+                            'EMBEDDED_MPV.PLAYER.SECONDARY_SUBTITLE_POSITION'
+                                | translate
+                        }}
+                    </h4>
+                    <div
+                        class="player-settings__delay-row"
+                        role="group"
+                        data-test-id="player-controls-secondary-position"
+                        [attr.aria-labelledby]="headingId('secondary-position')"
+                    >
+                        <button
+                            mat-icon-button
+                            type="button"
+                            [disabled]="second.layout.positionPercent <= 0"
+                            (click)="
+                                subtitleSettings().moveSecondary(
+                                    -secondaryPositionStep
+                                )
+                            "
+                            [attr.aria-label]="
+                                'EMBEDDED_MPV.PLAYER.SECONDARY_SUBTITLE_UP'
+                                    | translate
+                            "
+                            [matTooltip]="
+                                'EMBEDDED_MPV.PLAYER.SECONDARY_SUBTITLE_UP'
+                                    | translate
+                            "
+                        >
+                            <mat-icon>arrow_upward</mat-icon>
+                        </button>
+                        <span
+                            class="player-settings__delay-value"
+                            aria-live="polite"
+                            >{{ second.layout.positionPercent }} %</span
+                        >
+                        <button
+                            mat-icon-button
+                            type="button"
+                            [disabled]="second.layout.positionPercent >= 100"
+                            (click)="
+                                subtitleSettings().moveSecondary(
+                                    secondaryPositionStep
+                                )
+                            "
+                            [attr.aria-label]="
+                                'EMBEDDED_MPV.PLAYER.SECONDARY_SUBTITLE_DOWN'
+                                    | translate
+                            "
+                            [matTooltip]="
+                                'EMBEDDED_MPV.PLAYER.SECONDARY_SUBTITLE_DOWN'
+                                    | translate
+                            "
+                        >
+                            <mat-icon>arrow_downward</mat-icon>
+                        </button>
+                        <button
+                            mat-icon-button
+                            type="button"
+                            [disabled]="
+                                second.layout.positionPercent ===
+                                defaultSecondaryPosition
+                            "
+                            (click)="
+                                subtitleSettings().setSecondaryPosition(
+                                    defaultSecondaryPosition
+                                )
+                            "
+                            [attr.aria-label]="
+                                'EMBEDDED_MPV.PLAYER.SECONDARY_SUBTITLE_POSITION_RESET'
+                                    | translate
+                            "
+                            [matTooltip]="
+                                'EMBEDDED_MPV.PLAYER.SECONDARY_SUBTITLE_POSITION_RESET'
+                                    | translate
+                            "
+                        >
+                            <mat-icon>restart_alt</mat-icon>
+                        </button>
+                    </div>
+
+                    <h4
+                        class="player-settings__subheading"
+                        [id]="headingId('secondary-size')"
+                    >
+                        {{
+                            'EMBEDDED_MPV.PLAYER.SECONDARY_SUBTITLE_SIZE'
+                                | translate
+                        }}
+                    </h4>
+                    <div
+                        class="player-settings__seg"
+                        appSettingsRadioGroup
+                        data-test-id="player-controls-secondary-size"
+                        [attr.aria-labelledby]="headingId('secondary-size')"
+                    >
+                        @for (
+                            preset of subtitleSizePresets;
+                            track preset.value
+                        ) {
+                            <button
+                                type="button"
+                                class="player-settings__seg-item"
+                                [appSettingsRadio]="
+                                    preset.value === second.layout.sizePercent
+                                "
+                                [class.player-settings__seg-item--selected]="
+                                    preset.value === second.layout.sizePercent
+                                "
+                                (click)="
+                                    subtitleSettings().setSecondarySize(
+                                        preset.value
+                                    )
+                                "
+                            >
+                                {{ preset.label }}
+                            </button>
+                        }
+                    </div>
+                </div>
+            }
         </section>
     }
 

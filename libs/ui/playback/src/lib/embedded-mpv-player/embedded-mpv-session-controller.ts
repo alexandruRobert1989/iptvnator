@@ -11,6 +11,7 @@ import {
     EmbeddedMpvBounds,
     EmbeddedMpvSession,
     EmbeddedMpvSubtitleStyle,
+    SecondarySubtitleLayout,
     EmbeddedMpvSupport,
     RecordingStartMetadata,
     ResolvedPortalPlayback,
@@ -365,6 +366,13 @@ export class EmbeddedMpvSessionController {
     readonly setSubtitleStyle = (
         style: EmbeddedMpvSubtitleStyle
     ): Promise<void> => this.commands.setSubtitleStyle(style);
+    readonly setSecondarySubtitleTrack = (trackId: number): Promise<void> =>
+        this.commands.setSecondarySubtitleTrack(trackId);
+    readonly addSecondarySubtitle = (): Promise<boolean> =>
+        this.commands.addSecondarySubtitle();
+    readonly setSecondarySubtitleLayout = (
+        layout: SecondarySubtitleLayout
+    ): Promise<void> => this.commands.setSecondarySubtitleLayout(layout);
     readonly setSpeed = (speed: number): Promise<void> =>
         this.commands.setSpeed(speed);
     readonly setAspect = (aspect: string): Promise<void> =>
