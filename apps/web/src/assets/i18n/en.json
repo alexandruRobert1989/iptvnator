@@ -874,6 +874,8 @@
             "SECONDARY_SUBTITLE_DOWN": "Move the second subtitle down",
             "SECONDARY_SUBTITLE_POSITION_RESET": "Put it back just above the first one",
             "SECONDARY_SUBTITLE_SIZE": "Size",
+            "SECONDARY_SUBTITLE_COLOR": "Color",
+            "SECONDARY_SUBTITLE_COLOR_SAME": "Same as the first subtitle",
             "SAVED_SUBTITLE": "Saved for this video",
             "SAVED_SUBTITLES": "Saved for this video",
             "SAVED_SUBTITLES_HINT": "Files you load are kept and come back each time this video plays.",

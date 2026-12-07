@@ -26,6 +26,11 @@ interface SessionState {
     /** Re-adds for this load: a file mpv refuses is not retried forever. */
     attempts: number;
     tracks: EmbeddedMpvSubtitleTrack[];
+    /**
+     * Files the user just loaded: the caller adds them itself, so they are
+     * not added again while mpv has not listed them yet (path -> polls).
+     */
+    loading: Map<string, number>;
 }
 
 /** Polls (500 ms each) to wait for added files before giving up on them. */
@@ -75,7 +80,20 @@ export class EmbeddedMpvSavedSubtitles {
             );
 
         if (payload.status === 'playing' || payload.status === 'paused') {
-            const missing = saved.filter((entry) => !trackOf(entry));
+            for (const [filePath, polls] of state.loading) {
+                const listed = payload.subtitleTracks.some(
+                    (track) => track.externalPath === filePath
+                );
+                if (listed || polls >= ADD_WAIT_POLLS) {
+                    state.loading.delete(filePath);
+                } else {
+                    state.loading.set(filePath, polls + 1);
+                }
+            }
+            const missing = saved.filter(
+                (entry) =>
+                    !trackOf(entry) && !state.loading.has(store.pathOf(entry))
+            );
             if (
                 state.phase === 'waiting' ||
                 (state.phase === 'done' && missing.length > 0)
@@ -109,14 +127,14 @@ export class EmbeddedMpvSavedSubtitles {
      * A file the user loads: kept for this video and remembered as the
      * chosen subtitle. Returns the kept copy's path, and the track it
      * already is when it is loaded (then it is selected instead of added
-     * twice).
+     * twice), and the name to give the track.
      */
     save(
         sessionId: string,
         streamUrl: string,
         sourcePath: string,
         slot: SubtitleSlot
-    ): { path: string; trackId: number | null } | null {
+    ): { path: string; trackId: number | null; title: string } | null {
         const store = this.store();
         if (!store || !this.supported() || !streamUrl) {
             return null;
@@ -124,10 +142,14 @@ export class EmbeddedMpvSavedSubtitles {
         const entry = store.add(streamUrl, sourcePath);
         store.remember(streamUrl, slot, { saved: entry.id });
         const filePath = store.pathOf(entry);
-        const loaded = this.sessions
-            .get(sessionId)
-            ?.tracks.find((track) => track.externalPath === filePath);
-        return { path: filePath, trackId: loaded?.id ?? null };
+        const state = this.sessions.get(sessionId);
+        const loaded = state?.tracks.find(
+            (track) => track.externalPath === filePath
+        );
+        if (!loaded) {
+            state?.loading.set(filePath, 0);
+        }
+        return { path: filePath, trackId: loaded?.id ?? null, title: entry.name };
     }
 
     /** A track the user picked: remembered for this video. */
@@ -202,6 +224,7 @@ export class EmbeddedMpvSavedSubtitles {
                 polls: 0,
                 attempts: 0,
                 tracks: [],
+                loading: new Map(),
             };
             this.sessions.set(sessionId, state);
         } else if (reloading && state.phase !== 'waiting') {

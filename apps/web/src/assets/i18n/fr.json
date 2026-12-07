@@ -874,6 +874,8 @@
             "SECONDARY_SUBTITLE_DOWN": "Descendre le deuxième sous-titre",
             "SECONDARY_SUBTITLE_POSITION_RESET": "Le remettre juste au-dessus du premier",
             "SECONDARY_SUBTITLE_SIZE": "Taille",
+            "SECONDARY_SUBTITLE_COLOR": "Couleur",
+            "SECONDARY_SUBTITLE_COLOR_SAME": "Comme le premier sous-titre",
             "SAVED_SUBTITLE": "Gardé pour cette vidéo",
             "SAVED_SUBTITLES": "Gardés pour cette vidéo",
             "SAVED_SUBTITLES_HINT": "Les fichiers chargés sont gardés et reviennent chaque fois que cette vidéo est lue.",

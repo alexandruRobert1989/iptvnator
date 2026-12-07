@@ -11,7 +11,17 @@ describe('normalizeSecondarySubtitleLayout', () => {
         expect(normalizeSecondarySubtitleLayout('85')).toEqual({
             positionPercent: 85,
             sizePercent: 100,
+            color: null,
         });
+    });
+
+    it('keeps a #rrggbb colour, else the first subtitle colour', () => {
+        expect(
+            normalizeSecondarySubtitleLayout({ color: '#FFE94F' }).color
+        ).toBe('#ffe94f');
+        expect(normalizeSecondarySubtitleLayout({ color: 'red' }).color).toBe(
+            null
+        );
     });
 
     it('keeps the position between the top (0) and the bottom (100)', () => {

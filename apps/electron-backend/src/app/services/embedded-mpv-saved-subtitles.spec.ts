@@ -139,8 +139,27 @@ describe('EmbeddedMpvSavedSubtitles', () => {
         const kept = saved.save('s1', FILM, file('Film.fr.srt'), 'secondary');
 
         const [entry] = store.list(FILM);
-        expect(kept).toEqual({ path: store.pathOf(entry), trackId: null });
+        expect(kept).toEqual({
+            path: store.pathOf(entry),
+            trackId: null,
+            title: 'Film.fr.srt',
+        });
         expect(store.choice(FILM, 'secondary')).toEqual({ saved: entry.id });
+    });
+
+    it('does not add a file the user just loaded while mpv lists it', () => {
+        saved.observe('s1', session('playing', [ENGLISH]));
+        for (let poll = 0; poll < 6; poll++) {
+            saved.observe('s1', session('playing', [ENGLISH]));
+        }
+        const kept = saved.save('s1', FILM, file('Film.fr.srt'), 'secondary');
+        // mpv has not listed it yet on the next polls: not added again.
+        saved.observe('s1', session('playing', [ENGLISH]));
+        saved.observe('s1', session('playing', [ENGLISH]));
+        const listed = { id: 2, selected: false, externalPath: kept?.path };
+        saved.observe('s1', session('playing', [ENGLISH, listed]));
+        saved.observe('s1', session('playing', [ENGLISH, listed]));
+        expect(engine.addSavedSubtitle).not.toHaveBeenCalled();
     });
 
     it('selects a file already loaded instead of adding it twice', () => {
@@ -153,7 +172,7 @@ describe('EmbeddedMpvSavedSubtitles', () => {
             ])
         );
         expect(saved.save('s1', FILM, file('copy.srt', 'Film.fr.srt'), 'primary'))
-            .toEqual({ path: store.pathOf(entry), trackId: 2 });
+            .toEqual({ path: store.pathOf(entry), trackId: 2, title: 'Film.fr.srt' });
     });
 
     it('remembers a pick: a saved file, a track of the video, or off', () => {

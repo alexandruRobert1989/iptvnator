@@ -28,6 +28,7 @@ import {
     SettingsRadioGroupDirective,
 } from './settings-radio-group.directive';
 import {
+    SECONDARY_SUBTITLE_COLOR_PRESETS,
     SUBTITLE_COLOR_PRESETS,
     SUBTITLE_DELAY_STEP_SECONDS,
     SUBTITLE_SIZE_PRESETS,
@@ -89,6 +90,7 @@ export class PlayerSettingsPanelComponent implements OnDestroy {
 
     readonly subtitleSizePresets = SUBTITLE_SIZE_PRESETS;
     readonly subtitleColorPresets = SUBTITLE_COLOR_PRESETS;
+    readonly secondaryColorPresets = SECONDARY_SUBTITLE_COLOR_PRESETS;
     readonly subtitleDelayStep = SUBTITLE_DELAY_STEP_SECONDS;
     readonly subtitleDelayLabel = subtitleDelayLabel;
     /** Each press moves the second subtitle by this share of the height. */

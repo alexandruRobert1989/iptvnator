@@ -33,6 +33,7 @@ export {
 export const SUBTITLE_STYLE_STORAGE_KEY = 'subtitleStyle';
 
 export const SUBTITLE_SIZE_PRESETS: ReadonlyArray<PlayerPreset<number>> = [
+    { value: 50, label: '50%' },
     { value: 75, label: '75%' },
     { value: 100, label: '100%' },
     { value: 125, label: '125%' },
@@ -51,6 +52,17 @@ export const SUBTITLE_COLOR_PRESETS: ReadonlyArray<PlayerPreset<string | null>> 
         },
         { value: '#7fdbff', label: 'EMBEDDED_MPV.PLAYER.SUBTITLE_COLOR_CYAN' },
     ];
+
+/** The second subtitle's swatches: null = the first subtitle's colour. */
+export const SECONDARY_SUBTITLE_COLOR_PRESETS: ReadonlyArray<
+    PlayerPreset<string | null>
+> = [
+    {
+        value: null,
+        label: 'EMBEDDED_MPV.PLAYER.SECONDARY_SUBTITLE_COLOR_SAME',
+    },
+    ...SUBTITLE_COLOR_PRESETS.filter((preset) => preset.value !== null),
+];
 
 export const SUBTITLE_DELAY_STEP_SECONDS = 0.5;
 

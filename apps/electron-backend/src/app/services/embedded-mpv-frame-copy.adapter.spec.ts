@@ -343,11 +343,24 @@ describe('EmbeddedMpvFrameCopyAdapter', () => {
         adapter.setSecondarySubtitleLayout(sessionId, {
             positionPercent: 85,
             sizePercent: 125,
+            color: '#ffe94f',
         });
-        expect(child.stdin.written.slice(-2)).toEqual([
+        expect(child.stdin.written.slice(-3)).toEqual([
             'secondary-sub-pos\tvalue=85\n',
             'secondary-sub-scale\tvalue=1.25\n',
+            'secondary-sub-color\tvalue=#ffe94f\n',
         ]);
+        adapter.setSecondarySubtitleLayout(sessionId, {
+            positionPercent: 85,
+            sizePercent: 100,
+            color: null,
+        });
+        expect(child.stdin.written.at(-1)).toBe('secondary-sub-color\tvalue=\n');
+
+        adapter.addSecondarySubtitle(sessionId, '/subs/a.srt', 'Film.fr.srt');
+        expect(child.stdin.written.at(-1)).toBe(
+            'sub-add-secondary\tpath=/subs/a.srt\ttitle=Film.fr.srt\n'
+        );
     });
 
     it('percent-escapes protocol-reserved characters in subtitle paths', () => {

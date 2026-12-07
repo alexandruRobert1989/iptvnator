@@ -21,6 +21,7 @@
 #include <mpv/client.h>
 
 #include <algorithm>
+#include <cctype>
 #include <atomic>
 #include <clocale>
 #include <cmath>
@@ -543,9 +544,153 @@ bool parseTrackSelection(const char* value, int64_t& out) {
 
 /* ---- mpv event loop (status semantics ported from embedded_mpv.mm) ------ */
 
+/* ---- second subtitle in its own colour ----------------------------------
+ * mpv draws the second subtitle with the first one's style (`sub-color`
+ * applies to both, there is no `secondary-sub-color`). When the user picks a
+ * colour for it, mpv's own drawing is hidden (`secondary-sub-visibility`)
+ * and the same text (`secondary-sub-text`, still updated while hidden) is
+ * drawn as an OSD overlay, at the same place and size. No colour = mpv's own
+ * drawing, unchanged. Commands to mpv are sent outside `g_state.mutex`. */
+struct SecondaryOverlay {
+    std::mutex mutex;
+    std::string color;  /* "#rrggbb"; empty = mpv draws it */
+    std::string text;
+    double positionPercent = 85;
+    double scale = 1;
+    int64_t osdWidth = 0;
+    int64_t osdHeight = 0;
+    bool shown = false;
+};
+
+SecondaryOverlay g_secondary;
+std::atomic<bool> g_secondaryDirty{false};
+
+constexpr int SECONDARY_OVERLAY_ID = 7;
+constexpr double SECONDARY_RES_Y = 720;
+/* mpv's defaults for text subtitles (sub-font-size, sub-outline-size). */
+constexpr double SUB_FONT_SIZE = 38;
+constexpr double SUB_OUTLINE_SIZE = 1.65;
+
+bool isHexColor(const std::string& value) {
+    if (value.size() != 7 || value[0] != '#') return false;
+    for (size_t i = 1; i < value.size(); i++) {
+        if (!std::isxdigit(static_cast<unsigned char>(value[i]))) return false;
+    }
+    return true;
+}
+
+/* "#rrggbb" -> ASS "&HBBGGRR&". */
+std::string assColor(const std::string& hex) {
+    return "&H" + hex.substr(5, 2) + hex.substr(3, 2) + hex.substr(1, 2) + "&";
+}
+
+/* Plain subtitle text -> ASS text: no override block, no escape, \N lines. */
+std::string assEscape(const std::string& text) {
+    std::string out;
+    out.reserve(text.size() + 8);
+    for (const char c : text) {
+        if (c == '\\') {
+            out += "\\\xE2\x80\x8B";  /* backslash + zero-width space */
+        } else if (c == '{') {
+            out += "\\{";
+        } else if (c == '\n') {
+            out += "\\N";
+        } else if (c != '\r') {
+            out += c;
+        }
+    }
+    return out;
+}
+
+void sendOverlay(const std::string& format, const std::string& data,
+                 int64_t resX) {
+    mpv_node values[5];
+    const char* keys[5] = {"name", "id", "format", "data", "res_x"};
+    values[0].format = MPV_FORMAT_STRING;
+    values[0].u.string = const_cast<char*>("osd-overlay");
+    values[1].format = MPV_FORMAT_INT64;
+    values[1].u.int64 = SECONDARY_OVERLAY_ID;
+    values[2].format = MPV_FORMAT_STRING;
+    values[2].u.string = const_cast<char*>(format.c_str());
+    values[3].format = MPV_FORMAT_STRING;
+    values[3].u.string = const_cast<char*>(data.c_str());
+    values[4].format = MPV_FORMAT_INT64;
+    values[4].u.int64 = resX;
+    mpv_node_list list = {};
+    list.num = 5;
+    list.values = values;
+    list.keys = const_cast<char**>(keys);
+    mpv_node command = {};
+    command.format = MPV_FORMAT_NODE_MAP;
+    command.u.list = &list;
+    mpv_command_node(g_state.mpv, &command, nullptr);
+}
+
+/* Called outside g_state.mutex. res_y is mpv's default (720). */
+void redrawSecondaryOverlay() {
+    std::string data;
+    int64_t resX = 1280;
+    bool wasShown = false;
+    {
+        std::lock_guard<std::mutex> lock(g_secondary.mutex);
+        wasShown = g_secondary.shown;
+        if (g_secondary.osdWidth > 0 && g_secondary.osdHeight > 0) {
+            resX = std::max<int64_t>(
+                1, std::llround(SECONDARY_RES_Y * g_secondary.osdWidth /
+                                g_secondary.osdHeight));
+        }
+        if (!g_secondary.color.empty() && !g_secondary.text.empty()) {
+            const double y =
+                SECONDARY_RES_Y * g_secondary.positionPercent / 100.0;
+            char header[160];
+            std::snprintf(header, sizeof(header),
+                          "{\\an2\\pos(%lld,%.0f)\\fs%.1f\\bord%.2f\\shad0"
+                          "\\c%s\\3c&H000000&}",
+                          static_cast<long long>(resX / 2), y,
+                          SUB_FONT_SIZE * g_secondary.scale, SUB_OUTLINE_SIZE,
+                          assColor(g_secondary.color).c_str());
+            data = header + assEscape(g_secondary.text);
+        }
+        g_secondary.shown = !data.empty();
+    }
+    if (!data.empty()) {
+        sendOverlay("ass-events", data, resX);
+    } else if (wasShown) {
+        sendOverlay("none", "", 0);
+    }
+}
+
+/* Inside g_state.mutex: only notes the change; the loop redraws after. */
+void noteSecondaryProperty(const mpv_event_property& property,
+                           const std::string& name) {
+    std::lock_guard<std::mutex> lock(g_secondary.mutex);
+    if (name == "secondary-sub-text") {
+        const char* value =
+            property.format == MPV_FORMAT_STRING && property.data
+                ? *static_cast<char**>(property.data)
+                : nullptr;
+        g_secondary.text = value ? truncateUtf8(value, 4096) : "";
+    } else if (name == "secondary-sub-pos" &&
+               property.format == MPV_FORMAT_DOUBLE && property.data) {
+        g_secondary.positionPercent = *static_cast<double*>(property.data);
+    } else if (name == "secondary-sub-scale" &&
+               property.format == MPV_FORMAT_DOUBLE && property.data) {
+        g_secondary.scale = *static_cast<double*>(property.data);
+    } else if ((name == "osd-width" || name == "osd-height") &&
+               property.format == MPV_FORMAT_INT64 && property.data) {
+        const int64_t value = *static_cast<int64_t*>(property.data);
+        (name == "osd-width" ? g_secondary.osdWidth
+                             : g_secondary.osdHeight) = value;
+    } else {
+        return;
+    }
+    g_secondaryDirty.store(true);
+}
+
 void handlePropertyChange(const mpv_event_property& property) {
     const std::string name = property.name ? property.name : "";
     SnapshotState& s = g_state.snapshot;
+    noteSecondaryProperty(property, name);
 
     if (property.format == MPV_FORMAT_NONE) {
         if (s.clearUnavailableStreamProperty(name)) {
@@ -782,6 +927,9 @@ void runMpvEventLoop() {
                     break;
             }
         }
+        if (g_secondaryDirty.exchange(false)) {
+            redrawSecondaryOverlay();
+        }
         maybeEmitSnapshot();
     }
     maybeEmitSnapshot(true);
@@ -793,8 +941,8 @@ void setPropertyString(const char* name, const std::string& value) {
     mpv_set_property_string(g_state.mpv, name, value.c_str());
 }
 
-void addSecondarySubtitle(const std::string& path) {
-    mpv_node args[3];
+void addSecondarySubtitle(const std::string& path, const std::string& title) {
+    mpv_node args[4];
     mpv_node_list list = {};
     args[0].format = MPV_FORMAT_STRING;
     args[0].u.string = const_cast<char*>("sub-add");
@@ -802,7 +950,9 @@ void addSecondarySubtitle(const std::string& path) {
     args[1].u.string = const_cast<char*>(path.c_str());
     args[2].format = MPV_FORMAT_STRING;
     args[2].u.string = const_cast<char*>("auto");
-    list.num = 3;
+    args[3].format = MPV_FORMAT_STRING;
+    args[3].u.string = const_cast<char*>(title.c_str());
+    list.num = title.empty() ? 3 : 4;
     list.values = args;
     mpv_node command = {};
     command.format = MPV_FORMAT_NODE_ARRAY;
@@ -949,8 +1099,11 @@ void handleCommand(const Command& command) {
         /* External subtitle file (.srt/.ass/.vtt/…): mpv parses and renders
          * it natively; "select" makes it the active subtitle track. */
         const std::string path = command.get("path");
+        const std::string title = command.get("title");
         if (!path.empty()) {
-            const char* args[] = {"sub-add", path.c_str(), "select", nullptr};
+            const char* args[] = {"sub-add", path.c_str(), "select",
+                                  title.empty() ? nullptr : title.c_str(),
+                                  nullptr};
             mpv_command(g_state.mpv, args);
         }
     } else if (command.name == "sub-add-secondary") {
@@ -959,7 +1112,7 @@ void handleCommand(const Command& command) {
          * answers with the new track's id. */
         const std::string path = command.get("path");
         if (!path.empty()) {
-            addSecondarySubtitle(path);
+            addSecondarySubtitle(path, command.get("title"));
         }
     } else if (command.name == "sub-add-saved") {
         /* A saved subtitle: added unselected, under its own name, so the
@@ -993,6 +1146,18 @@ void handleCommand(const Command& command) {
             std::clamp(command.getDouble("value", 0), 0.0, 100.0);
         mpv_set_property(g_state.mpv, "secondary-sub-pos", MPV_FORMAT_DOUBLE,
                          &position);
+    } else if (command.name == "secondary-sub-color") {
+        /* "#rrggbb" = drawn as an overlay in that colour; empty or
+         * anything else = mpv's own drawing (the first subtitle's colour). */
+        std::string color = command.get("value");
+        if (!isHexColor(color)) color.clear();
+        {
+            std::lock_guard<std::mutex> lock(g_secondary.mutex);
+            g_secondary.color = color;
+        }
+        setPropertyString("secondary-sub-visibility",
+                          color.empty() ? "yes" : "no");
+        redrawSecondaryOverlay();
     } else if (command.name == "sub-pos") {
         double position =
             std::clamp(command.getDouble("value", 100), 0.0, 100.0);
@@ -1379,6 +1544,14 @@ int main(int argc, char** argv) {
                          MPV_FORMAT_NODE);
     mpv_observe_property(g_state.mpv, 27, "audio-device", MPV_FORMAT_STRING);
     mpv_observe_property(g_state.mpv, 28, "secondary-sid", MPV_FORMAT_STRING);
+    mpv_observe_property(g_state.mpv, 29, "secondary-sub-text",
+                         MPV_FORMAT_STRING);
+    mpv_observe_property(g_state.mpv, 30, "secondary-sub-pos",
+                         MPV_FORMAT_DOUBLE);
+    mpv_observe_property(g_state.mpv, 31, "secondary-sub-scale",
+                         MPV_FORMAT_DOUBLE);
+    mpv_observe_property(g_state.mpv, 32, "osd-width", MPV_FORMAT_INT64);
+    mpv_observe_property(g_state.mpv, 33, "osd-height", MPV_FORMAT_INT64);
 
     g_state.pipeline.onGenerationChanged = [](const std::string& name,
                                               int width, int height,

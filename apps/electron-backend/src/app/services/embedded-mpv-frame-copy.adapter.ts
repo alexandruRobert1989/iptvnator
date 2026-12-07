@@ -64,6 +64,11 @@ interface FrameCopyRuntimeSession {
 const HELPER_QUIT_GRACE_MS = 500;
 const HELPER_KILL_GRACE_MS = 2000;
 
+/** The name the track shows in the menus (else mpv shows the file name). */
+function titleField(title: string | undefined): string {
+    return title ? `\ttitle=${encodeProtocolValue(title)}` : '';
+}
+
 export class EmbeddedMpvFrameCopyAdapter implements NativeEmbeddedMpvAddon {
     private readonly sessions = new Map<string, FrameCopyRuntimeSession>();
 
@@ -244,18 +249,25 @@ export class EmbeddedMpvFrameCopyAdapter implements NativeEmbeddedMpvAddon {
         this.send(sessionId, `sid\tvalue=${trackId}`);
     }
 
-    addSubtitle(sessionId: string, filePath: string): void {
-        this.send(sessionId, `sub-add\tpath=${encodeProtocolValue(filePath)}`);
+    addSubtitle(sessionId: string, filePath: string, title?: string): void {
+        this.send(
+            sessionId,
+            `sub-add\tpath=${encodeProtocolValue(filePath)}${titleField(title)}`
+        );
     }
 
     setSecondarySubtitleTrack(sessionId: string, trackId: number): void {
         this.send(sessionId, `secondary-sid\tvalue=${trackId}`);
     }
 
-    addSecondarySubtitle(sessionId: string, filePath: string): void {
+    addSecondarySubtitle(
+        sessionId: string,
+        filePath: string,
+        title?: string
+    ): void {
         this.send(
             sessionId,
-            `sub-add-secondary\tpath=${encodeProtocolValue(filePath)}`
+            `sub-add-secondary\tpath=${encodeProtocolValue(filePath)}${titleField(title)}`
         );
     }
 
@@ -283,6 +295,11 @@ export class EmbeddedMpvFrameCopyAdapter implements NativeEmbeddedMpvAddon {
         this.send(
             sessionId,
             `secondary-sub-scale\tvalue=${layout.sizePercent / 100}`
+        );
+        // Empty = mpv draws it in the first subtitle's colour.
+        this.send(
+            sessionId,
+            `secondary-sub-color\tvalue=${encodeProtocolValue(layout.color ?? '')}`
         );
     }
 

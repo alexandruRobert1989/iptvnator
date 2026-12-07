@@ -609,6 +609,49 @@
                             </button>
                         }
                     </div>
+
+                    <h4
+                        class="player-settings__subheading"
+                        [id]="headingId('secondary-color')"
+                    >
+                        {{
+                            'EMBEDDED_MPV.PLAYER.SECONDARY_SUBTITLE_COLOR'
+                                | translate
+                        }}
+                    </h4>
+                    <div
+                        class="player-settings__swatches"
+                        appSettingsRadioGroup
+                        data-test-id="player-controls-secondary-color"
+                        [attr.aria-labelledby]="headingId('secondary-color')"
+                    >
+                        @for (
+                            preset of secondaryColorPresets;
+                            track preset.label
+                        ) {
+                            <button
+                                type="button"
+                                class="player-settings__swatch"
+                                [appSettingsRadio]="
+                                    preset.value === second.layout.color
+                                "
+                                [class.player-settings__swatch--default]="
+                                    preset.value === null
+                                "
+                                [class.player-settings__swatch--selected]="
+                                    preset.value === second.layout.color
+                                "
+                                [style.--swatch-color]="preset.value"
+                                [attr.aria-label]="preset.label | translate"
+                                [matTooltip]="preset.label | translate"
+                                (click)="
+                                    subtitleSettings().setSecondaryColor(
+                                        preset.value
+                                    )
+                                "
+                            ></button>
+                        }
+                    </div>
                 </div>
             }
         </section>

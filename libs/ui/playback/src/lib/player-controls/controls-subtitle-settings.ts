@@ -76,6 +76,11 @@ export class ControlsSubtitleSettings {
         this.setSecondaryLayout((layout) => ({ ...layout, sizePercent }));
     }
 
+    /** null = the same colour as the first subtitle. */
+    setSecondaryColor(color: string | null): void {
+        this.setSecondaryLayout((layout) => ({ ...layout, color }));
+    }
+
     private setSecondaryLayout(
         change: (layout: SecondarySubtitleLayout) => SecondarySubtitleLayout
     ): void {

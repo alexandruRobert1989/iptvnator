@@ -8,22 +8,26 @@
 import {
     SUBTITLE_SIZE_MAX_PERCENT,
     SUBTITLE_SIZE_MIN_PERCENT,
+    normalizeSubtitleStyle,
 } from './subtitle-style.util';
 
 /**
  * `positionPercent` maps to mpv's `secondary-sub-pos`: 0 = top of the
  * picture, 100 = bottom. `sizePercent` maps to `secondary-sub-scale`
- * (100 = the default size). The color follows the first subtitle's.
+ * (100 = the default size). `color` is "#rrggbb", or null = the same colour
+ * as the first subtitle (mpv draws both alike).
  */
 export interface SecondarySubtitleLayout {
     positionPercent: number;
     sizePercent: number;
+    color: string | null;
 }
 
 /** Just above the first subtitle, which mpv draws at the bottom. */
 export const DEFAULT_SECONDARY_SUBTITLE_LAYOUT: SecondarySubtitleLayout = {
     positionPercent: 85,
     sizePercent: 100,
+    color: null,
 };
 
 function clampWhole(
@@ -57,5 +61,7 @@ export function normalizeSecondarySubtitleLayout(
             SUBTITLE_SIZE_MAX_PERCENT,
             DEFAULT_SECONDARY_SUBTITLE_LAYOUT.sizePercent
         ),
+        // Same colour rule as the first subtitle's (#rrggbb, else null).
+        color: normalizeSubtitleStyle({ color: candidate.color }).color,
     };
 }

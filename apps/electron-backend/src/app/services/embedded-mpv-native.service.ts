@@ -128,11 +128,15 @@ export interface NativeEmbeddedMpvAddon {
     /** Optional: only addons built with the sound-output menu have it. */
     setAudioDevice?(sessionId: string, device: string): void;
     setSubtitleTrack?(sessionId: string, trackId: number): void;
-    addSubtitle?(sessionId: string, filePath: string): void;
+    addSubtitle?(sessionId: string, filePath: string, title?: string): void;
     setSubtitleDelay?(sessionId: string, seconds: number): void;
     setSubtitleStyle?(sessionId: string, style: EmbeddedMpvSubtitleStyle): void;
     setSecondarySubtitleTrack?(sessionId: string, trackId: number): void;
-    addSecondarySubtitle?(sessionId: string, filePath: string): void;
+    addSecondarySubtitle?(
+        sessionId: string,
+        filePath: string,
+        title?: string
+    ): void;
     addSavedSubtitle?(sessionId: string, filePath: string, title: string): void;
     removeSubtitleTrack?(sessionId: string, trackId: number): void;
     setSecondarySubtitleLayout?(
@@ -894,7 +898,11 @@ export class EmbeddedMpvNativeService {
         if (kept && kept.trackId !== null) {
             addon.setSubtitleTrack?.(sessionId, kept.trackId);
         } else {
-            addon.addSubtitle(sessionId, kept?.path ?? normalized);
+            addon.addSubtitle(
+                sessionId,
+                kept?.path ?? normalized,
+                kept?.title
+            );
         }
         if (session) {
             // A kept file comes back with every load on its own; the
@@ -979,7 +987,11 @@ export class EmbeddedMpvNativeService {
         if (kept && kept.trackId !== null) {
             addon.setSecondarySubtitleTrack(sessionId, kept.trackId);
         } else {
-            addon.addSecondarySubtitle(sessionId, kept?.path ?? normalized);
+            addon.addSecondarySubtitle(
+                sessionId,
+                kept?.path ?? normalized,
+                kept?.title
+            );
         }
         return this.refreshSession(sessionId);
     }
@@ -1015,7 +1027,7 @@ export class EmbeddedMpvNativeService {
         session: EmbeddedMpvRuntimeSession,
         filePath: string,
         slot: 'primary' | 'secondary'
-    ): { path: string; trackId: number | null } | null {
+    ): { path: string; trackId: number | null; title: string } | null {
         try {
             return this.savedSubtitles.save(
                 session.id,

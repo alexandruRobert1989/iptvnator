@@ -73,7 +73,8 @@ describe('PlayerControlsComponent second subtitle', () => {
     const show = (
         secondTrack: number | null,
         positionPercent = 85,
-        sizePercent = 100
+        sizePercent = 100,
+        color: string | null = null
     ) => {
         fake.capabilities.update((c) => ({ ...c, secondarySubtitles: true }));
         fake.state.set({
@@ -85,7 +86,7 @@ describe('PlayerControlsComponent second subtitle', () => {
                     ...track,
                     selected: track.id === secondTrack,
                 })),
-                layout: { positionPercent, sizePercent },
+                layout: { positionPercent, sizePercent, color },
             },
         });
         fixture.componentInstance.settings.open('subtitles');
@@ -111,6 +112,8 @@ describe('PlayerControlsComponent second subtitle', () => {
                     SECONDARY_SUBTITLE_POSITION_RESET:
                         'Put it back just above the first one',
                     SAVED_SUBTITLES: 'Saved for this video',
+                    SECONDARY_SUBTITLE_COLOR_SAME: 'Same as the first subtitle',
+                    SUBTITLE_COLOR_YELLOW: 'Yellow',
                     REMOVE_SAVED_SUBTITLE: 'Remove {{name}}',
                 },
             },
@@ -173,15 +176,27 @@ describe('PlayerControlsComponent second subtitle', () => {
         buttonNamed('Move the second subtitle down')?.click();
         expect(
             fake.commands.setSecondarySubtitleLayout
-        ).toHaveBeenLastCalledWith({ positionPercent: 85, sizePercent: 125 });
+        ).toHaveBeenLastCalledWith({
+            positionPercent: 85,
+            sizePercent: 125,
+            color: null,
+        });
         buttonNamed('Move the second subtitle up')?.click();
         expect(
             fake.commands.setSecondarySubtitleLayout
-        ).toHaveBeenLastCalledWith({ positionPercent: 75, sizePercent: 125 });
+        ).toHaveBeenLastCalledWith({
+            positionPercent: 75,
+            sizePercent: 125,
+            color: null,
+        });
         buttonNamed('Put it back just above the first one')?.click();
         expect(
             fake.commands.setSecondarySubtitleLayout
-        ).toHaveBeenLastCalledWith({ positionPercent: 85, sizePercent: 125 });
+        ).toHaveBeenLastCalledWith({
+            positionPercent: 85,
+            sizePercent: 125,
+            color: null,
+        });
     });
 
     it('cannot go past the bottom or the top', () => {
@@ -211,7 +226,37 @@ describe('PlayerControlsComponent second subtitle', () => {
         expect(fake.commands.setSecondarySubtitleLayout).toHaveBeenCalledWith({
             positionPercent: 70,
             sizePercent: 150,
+            color: null,
         });
+        expect(fake.commands.setSubtitleStyle).not.toHaveBeenCalled();
+    });
+
+    it('offers 50 % and picks its own colour, keeping its place and size', () => {
+        show(2, 70, 50);
+        const sizes = section()?.querySelector(
+            '[data-test-id="player-controls-secondary-size"]'
+        );
+        const half = Array.from(
+            sizes?.querySelectorAll<HTMLButtonElement>('button') ?? []
+        ).find((button) => button.textContent?.trim() === '50%');
+        expect(half?.classList).toContain('player-settings__seg-item--selected');
+
+        const swatches = section()?.querySelector(
+            '[data-test-id="player-controls-secondary-color"]'
+        );
+        const same = swatches?.querySelector<HTMLButtonElement>(
+            'button[aria-label="Same as the first subtitle"]'
+        );
+        expect(same?.classList).toContain('player-settings__swatch--selected');
+        swatches
+            ?.querySelector<HTMLButtonElement>('button[aria-label="Yellow"]')
+            ?.click();
+        expect(fake.commands.setSecondarySubtitleLayout).toHaveBeenCalledWith({
+            positionPercent: 70,
+            sizePercent: 50,
+            color: '#ffe94f',
+        });
+        // The first subtitle's colour is not touched.
         expect(fake.commands.setSubtitleStyle).not.toHaveBeenCalled();
     });
 
