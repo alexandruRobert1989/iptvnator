@@ -80,6 +80,22 @@ describe('SavedSubtitleStore', () => {
         expect(store.choice(FILM, 'secondary')).toEqual({ track: 1 });
     });
 
+    it('keeps what another program added while the app had the list open', () => {
+        const app = new SavedSubtitleStore(root);
+        const first = app.add(FILM, source('a.srt', 'one'));
+        // A script adds a subtitle for another video meanwhile.
+        const script = new SavedSubtitleStore(root);
+        const added = script.add(OTHER, source('b.srt', 'two'));
+
+        // The app sees it, and its next write keeps it.
+        expect(app.list(OTHER)).toEqual([added]);
+        app.remember(FILM, 'primary', { saved: first.id });
+        expect(new SavedSubtitleStore(root).list(OTHER)).toEqual([added]);
+        expect(new SavedSubtitleStore(root).choice(FILM, 'primary')).toEqual({
+            saved: first.id,
+        });
+    });
+
     it('starts empty from an unreadable index and ignores bad entries', () => {
         writeFileSync(path.join(root, 'index.json'), '{not json');
         expect(new SavedSubtitleStore(root).list(FILM)).toEqual([]);

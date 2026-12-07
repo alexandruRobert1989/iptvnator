@@ -6,6 +6,7 @@ import {
     readFileSync,
     renameSync,
     rmSync,
+    statSync,
     writeFileSync,
 } from 'fs';
 import path from 'path';
@@ -70,6 +71,12 @@ function isChoice(value: unknown): value is SavedSubtitleChoice {
 
 export class SavedSubtitleStore {
     private cache: StoreFile | null = null;
+    /**
+     * The index file as last read or written (mtime + size): another
+     * program (a script adding subtitles) may change it while the app runs,
+     * and the app must not write its older copy back over that.
+     */
+    private cacheStamp: string | null = null;
 
     constructor(private readonly root: string) {}
 
@@ -180,10 +187,21 @@ export class SavedSubtitleStore {
         return path.join(this.root, 'index.json');
     }
 
+    private stamp(): string | null {
+        try {
+            const stats = statSync(this.indexPath);
+            return `${stats.mtimeMs}:${stats.size}`;
+        } catch {
+            return null;
+        }
+    }
+
     private read(): StoreFile {
-        if (this.cache) {
+        const stamp = this.stamp();
+        if (this.cache && stamp === this.cacheStamp) {
             return this.cache;
         }
+        this.cacheStamp = stamp;
         this.cache = { version: 1, videos: {} };
         try {
             const parsed = JSON.parse(readFileSync(this.indexPath, 'utf8'));
@@ -208,6 +226,7 @@ export class SavedSubtitleStore {
         writeFileSync(temporary, JSON.stringify(store, null, 2));
         renameSync(temporary, this.indexPath);
         this.cache = store;
+        this.cacheStamp = this.stamp();
     }
 }
 
