@@ -557,6 +557,11 @@ function preparePackagedFrameCopyArtifacts(nativeDir, platform, options = {}) {
         // Asset copying drops POSIX modes; restore spawn permission.
         fs.chmodSync(helperPath, 0o755);
     }
+    // The ffmpeg tool that puts saved subtitles into downloads (macOS).
+    const ffmpegPath = path.join(nativeDir, 'ffmpeg');
+    if (platform === 'darwin' && fs.existsSync(ffmpegPath)) {
+        fs.chmodSync(ffmpegPath, 0o755);
+    }
     return undefined;
 }
 

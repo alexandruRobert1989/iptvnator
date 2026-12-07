@@ -129,6 +129,33 @@ export function resolveFrameCopyHelperPath(): string | null {
     );
 }
 
+/**
+ * The ffmpeg tool bundled next to the native addon (used to put saved
+ * subtitles into downloads), or null when this build has none.
+ */
+export function resolveBundledFfmpegPath(): string | null {
+    if (process.platform !== 'darwin') {
+        return null;
+    }
+    const addonCandidates = app.isPackaged
+        ? getPackagedAddonPaths()
+        : [getLocalBuildAddonPath(), ...getDistAddonPaths()];
+    return (
+        addonCandidates
+            .map((candidatePath) =>
+                path.join(path.dirname(candidatePath), 'ffmpeg')
+            )
+            .find((candidate) => {
+                try {
+                    accessSync(candidate, fsConstants.X_OK);
+                    return statSync(candidate).isFile();
+                } catch {
+                    return false;
+                }
+            }) ?? null
+    );
+}
+
 type FrameCopyRuntimeProbe = (
     helperPath: string,
     manifestContract: EmbeddedMpvFrameCopyManifestContract

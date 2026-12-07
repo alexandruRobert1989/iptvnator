@@ -6,6 +6,7 @@ import {
 import { cleanupStoredCatchupPartial } from './download-catchup-removal';
 import { promoteCatchupDownload } from './download-catchup-completion';
 import { recoverCatchupCompletion } from './download-catchup-finalize';
+import { embedSavedSubtitlesInDownload } from './download-subtitles';
 import { eq, sql } from 'drizzle-orm';
 import { existsSync } from 'node:fs';
 import { stat } from 'node:fs/promises';
@@ -118,6 +119,8 @@ export async function completeDownloadFromPartial(
     progress: TransferProgress
 ): Promise<void> {
     let fileSize: number;
+    // A file that got subtitle tracks grew: its size is the new total.
+    let totalBytes = progress.totalBytes;
     try {
         if (task.catchup) {
             fileSize = await promoteCatchupDownload(
@@ -131,6 +134,14 @@ export async function completeDownloadFromPartial(
                 reservation,
                 progress.bytesDownloaded
             );
+            const embedded = await embedSavedSubtitlesInDownload(
+                task.url,
+                reservation.path
+            );
+            if (embedded && embedded.added > 0) {
+                fileSize = embedded.size;
+                totalBytes = embedded.size;
+            }
         }
     } catch (error) {
         if (task.cancelRequested || task.pauseRequested) {
@@ -152,7 +163,7 @@ export async function completeDownloadFromPartial(
         reservation.filename,
         reservation.path,
         fileSize,
-        progress.totalBytes
+        totalBytes
     );
 }
 

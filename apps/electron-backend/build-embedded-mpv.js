@@ -736,6 +736,59 @@ function readLinuxDynamicSection(filePath) {
     return result.stdout;
 }
 
+/**
+ * The ffmpeg command-line tool, used to put saved subtitles into finished
+ * downloads. It runs on the libav* libraries already bundled for libmpv, so
+ * only the small executable is added. Source: the vendored runtime's
+ * bin/ffmpeg, else IPTVNATOR_FFMPEG_BIN, else Homebrew's (development
+ * fallback). It must be built against the same libav* versions; a tool
+ * whose libraries are not all bundled is left out (no subtitle embedding).
+ */
+function bundleFfmpegTool(runtime) {
+    const candidates = [
+        path.join(vendoredBinDir, 'ffmpeg'),
+        process.env.IPTVNATOR_FFMPEG_BIN,
+        runtime.origin === 'homebrew-dev' ? '/opt/homebrew/bin/ffmpeg' : null,
+    ].filter(Boolean);
+    const source = candidates.find((candidate) => fs.existsSync(candidate));
+    const target = path.join(outputDir, 'ffmpeg');
+    fs.rmSync(target, { force: true });
+    if (!source) {
+        log('No ffmpeg tool to bundle: downloads will not embed subtitles.');
+        return null;
+    }
+    copyFile(fs.realpathSync(source), target);
+    patchAddonForBundledRuntime(target, outputLibDir);
+    const missing = spawnSync('otool', ['-L', target], { encoding: 'utf8' })
+        .stdout.split('\n')
+        .slice(1)
+        .map((line) => line.trim().split(' ')[0])
+        .filter(
+            (dependency) =>
+                dependency &&
+                !dependency.startsWith('/System/') &&
+                !dependency.startsWith('/usr/lib/') &&
+                !(
+                    dependency.startsWith('@loader_path/lib/') &&
+                    fs.existsSync(
+                        path.join(
+                            outputLibDir,
+                            dependency.slice('@loader_path/lib/'.length)
+                        )
+                    )
+                )
+        );
+    if (missing.length > 0) {
+        fs.rmSync(target, { force: true });
+        log(
+            `Not bundling ffmpeg: libraries not bundled: ${missing.join(', ')}`
+        );
+        return null;
+    }
+    log(`Bundled ffmpeg from ${source}.`);
+    return target;
+}
+
 function main() {
     fs.mkdirSync(outputDir, { recursive: true });
     cleanDistNativeOutput();
@@ -861,9 +914,11 @@ function main() {
             if (fs.existsSync(frameHelperFile)) {
                 patchAddonForBundledRuntime(frameHelperFile, outputLibDir);
             }
+            const ffmpegFile = bundleFfmpegTool(runtime);
             const forbiddenLinkErrors = validateNoForbiddenRuntimeLinks([
                 outputFile,
                 ...(fs.existsSync(frameHelperFile) ? [frameHelperFile] : []),
+                ...(ffmpegFile ? [ffmpegFile] : []),
                 ...runtimeManifest.dylibs.map((dylib) =>
                     path.join(outputLibDir, dylib)
                 ),
